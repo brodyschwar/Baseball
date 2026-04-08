@@ -1,5 +1,4 @@
 using ErrorOr;
-using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
 
 namespace PlayerService.Application.Player;
@@ -12,11 +11,6 @@ public static class PlayerErrors
 {
     public static Error NotFound(PlayerId id) =>
         Error.NotFound("Player.NotFound", $"No player found with id '{id.Value}'.");
-
-    public static Error ExternalIdConflict(PlayerExternalIdSource source, string value, PlayerId owner) =>
-        Error.Conflict(
-            "Player.ExternalIdConflict",
-            $"External id ({source}, {value}) is already assigned to player '{owner.Value}'.");
 
     /// <summary>
     /// Surfaced when a unique-index violation on <c>(source, value)</c> is detected at commit

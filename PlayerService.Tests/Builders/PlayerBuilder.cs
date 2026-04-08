@@ -14,7 +14,8 @@ public static class PlayerBuilder
             BattingHandedness.Left,
             ThrowingHandedness.Right,
             heightInches: 76,
-            debutDate: new DateOnly(2018, 3, 29)).Value;
+            debutDate: new DateOnly(2018, 3, 29),
+            statusEffectiveFrom: new DateOnly(2018, 3, 29)).Value;
 
     public static Player Retired(string first = "Ichiro", string last = "Suzuki")
     {

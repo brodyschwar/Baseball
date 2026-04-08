@@ -8,7 +8,8 @@ namespace PlayerService.Application.Commands.Player.ChangePlayerStatus;
 
 public class ChangePlayerStatusCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<ChangePlayerStatusCommand>
 {
     public async Task<ErrorOr<Success>> HandleAsync(
@@ -17,7 +18,7 @@ public class ChangePlayerStatusCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var changeResult = loadResult.Value.ChangeStatus(command.NewStatus, command.EffectiveFrom);
+        var changeResult = loadResult.Value.ChangeStatus(command.NewStatus, command.EffectiveFrom, _timeProvider);
         if (changeResult.IsError) return changeResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);

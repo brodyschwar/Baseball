@@ -8,7 +8,8 @@ namespace PlayerService.Application.Commands.Player.PromotePlayerAliasToPrimary;
 
 public class PromotePlayerAliasToPrimaryCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<PromotePlayerAliasToPrimaryCommand>
 {
     public async Task<ErrorOr<Success>> HandleAsync(
@@ -17,7 +18,7 @@ public class PromotePlayerAliasToPrimaryCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var promoteResult = loadResult.Value.PromoteAliasToPrimary(command.AliasId);
+        var promoteResult = loadResult.Value.PromoteAliasToPrimary(command.AliasId, _timeProvider);
         if (promoteResult.IsError) return promoteResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);

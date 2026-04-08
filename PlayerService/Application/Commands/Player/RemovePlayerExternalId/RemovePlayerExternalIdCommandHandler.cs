@@ -8,7 +8,8 @@ namespace PlayerService.Application.Commands.Player.RemovePlayerExternalId;
 
 public class RemovePlayerExternalIdCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<RemovePlayerExternalIdCommand>
 {
     public async Task<ErrorOr<Success>> HandleAsync(
@@ -17,7 +18,7 @@ public class RemovePlayerExternalIdCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var removeResult = loadResult.Value.RemoveExternalId(command.Source);
+        var removeResult = loadResult.Value.RemoveExternalId(command.Source, _timeProvider);
         if (removeResult.IsError) return removeResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);

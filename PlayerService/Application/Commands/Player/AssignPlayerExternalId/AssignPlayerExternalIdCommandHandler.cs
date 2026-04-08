@@ -9,7 +9,8 @@ namespace PlayerService.Application.Commands.Player.AssignPlayerExternalId;
 
 public class AssignPlayerExternalIdCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<AssignPlayerExternalIdCommand>
 {
     /// <summary>
@@ -19,21 +20,19 @@ public class AssignPlayerExternalIdCommandHandler(
     /// races under concurrent writes). The aggregate still enforces same-player invariants
     /// (idempotence on identical assignment, no two values per source).
     /// </summary>
-    private const string UniqueViolationCode = "Persistence.UniqueViolation";
-
     public async Task<ErrorOr<Success>> HandleAsync(
         AssignPlayerExternalIdCommand command, CancellationToken cancellationToken = default)
     {
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var assignResult = loadResult.Value.AssignExternalId(command.ExternalId);
+        var assignResult = loadResult.Value.AssignExternalId(command.ExternalId, _timeProvider);
         if (assignResult.IsError) return assignResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError)
         {
-            if (commitResult.Errors.Any(e => e.Code == UniqueViolationCode))
+            if (commitResult.Errors.Any(e => e.Code == IUnitOfWork.UniqueViolationCode))
                 return PlayerErrors.ExternalIdConflict(new[] { command.ExternalId });
 
             return commitResult.Errors;

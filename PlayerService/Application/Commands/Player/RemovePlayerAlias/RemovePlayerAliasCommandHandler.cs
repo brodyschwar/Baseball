@@ -8,7 +8,8 @@ namespace PlayerService.Application.Commands.Player.RemovePlayerAlias;
 
 public class RemovePlayerAliasCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<RemovePlayerAliasCommand>
 {
     public async Task<ErrorOr<Success>> HandleAsync(
@@ -17,7 +18,7 @@ public class RemovePlayerAliasCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var removeResult = loadResult.Value.RemoveAlias(command.AliasId);
+        var removeResult = loadResult.Value.RemoveAlias(command.AliasId, _timeProvider);
         if (removeResult.IsError) return removeResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);

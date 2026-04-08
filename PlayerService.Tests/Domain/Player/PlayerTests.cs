@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using PlayerService.Domain.Enums;
 using PlayerService.Domain.Events;
 using PlayerService.Domain.Player;
@@ -31,10 +32,12 @@ public class PlayerTests
     [Test]
     public void TestRegister_WhenDobInFuture_ReturnsValidationError()
     {
-        var futureDob = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var fakeTime = new FakeTimeProvider(new DateTimeOffset(2026, 4, 8, 0, 0, 0, TimeSpan.Zero));
+        var futureDob = new DateOnly(2026, 4, 9);
         var result = PlayerService.Domain.Player.Player.Register(
             new FullName("A", "B"), futureDob, new BirthCity("C", "D"),
-            BattingHandedness.Left, ThrowingHandedness.Right);
+            BattingHandedness.Left, ThrowingHandedness.Right,
+            timeProvider: fakeTime);
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Code, Is.EqualTo("Player.DateOfBirthInFuture"));
@@ -97,7 +100,7 @@ public class PlayerTests
     public void TestChangeStatus_WhenValidTransition_UpdatesStatusAndRaisesEvent()
     {
         var player = PlayerBuilder.Active();
-        var effectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow);
+        var effectiveFrom = player.StatusHistory.First().EffectiveFrom.AddDays(1);
         player.ClearDomainEvents();
 
         var result = player.ChangeStatus(PlayerStatus.Retired, effectiveFrom);
@@ -114,7 +117,7 @@ public class PlayerTests
         var player = PlayerBuilder.Active();
         player.ClearDomainEvents();
 
-        var result = player.ChangeStatus(PlayerStatus.Active, DateOnly.FromDateTime(DateTime.UtcNow));
+        var result = player.ChangeStatus(PlayerStatus.Active, player.StatusHistory.First().EffectiveFrom);
 
         Assert.That(result.IsError, Is.False);
         Assert.That(player.CurrentStatus, Is.EqualTo(PlayerStatus.Active));

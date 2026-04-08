@@ -8,7 +8,8 @@ namespace PlayerService.Application.Commands.Player.UpdatePlayerCoreAttributes;
 
 public class UpdatePlayerCoreAttributesCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<UpdatePlayerCoreAttributesCommand>
 {
     public async Task<ErrorOr<Success>> HandleAsync(
@@ -21,7 +22,8 @@ public class UpdatePlayerCoreAttributesCommandHandler(
             newName: command.Name,
             newBirthCity: command.BirthCity,
             newHeightInches: command.HeightInches,
-            newDebutDate: command.DebutDate);
+            newDebutDate: command.DebutDate,
+            timeProvider: _timeProvider);
         if (updateResult.IsError) return updateResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);

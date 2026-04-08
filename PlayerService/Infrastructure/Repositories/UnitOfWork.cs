@@ -11,12 +11,6 @@ public class UnitOfWork(
     IPlayerDbContext _context)
     : IUnitOfWork
 {
-    /// <summary>
-    /// Postgres SQLSTATE for <c>unique_violation</c>. Surfaced from the driver via
-    /// <see cref="PostgresException.SqlState"/> when a unique index is violated by an insert
-    /// or update committed through EF Core.
-    /// </summary>
-    public const string UniqueViolationCode    = "Persistence.UniqueViolation";
     private const string PostgresUniqueViolation = "23505";
 
     public async Task<ErrorOr<Success>> CommitAsync(CancellationToken cancellationToken = default)
@@ -51,7 +45,7 @@ public class UnitOfWork(
             // of unwinding through a generic infrastructure failure. The constraint name lets
             // handlers tell which uniqueness rule was violated.
             return Error.Conflict(
-                UniqueViolationCode,
+                IUnitOfWork.UniqueViolationCode,
                 pg.ConstraintName ?? pg.MessageText);
         }
         catch (Exception ex)

@@ -222,8 +222,7 @@ public class Player : AggregateRoot<PlayerId>
         BirthCity? newBirthCity = null,
         int? newHeightInches = null,
         DateOnly? newDebutDate = null,
-        BattingHandedness? newBattingHandedness = null,
-        ThrowingHandedness? newThrowingHandedness = null)
+        TimeProvider? timeProvider = null)
     {
         var changed = false;
 
@@ -264,21 +263,10 @@ public class Player : AggregateRoot<PlayerId>
             }
         }
 
-        if (newBattingHandedness is { } bh && bh != BattingHandedness)
-        {
-            BattingHandedness = bh;
-            changed = true;
-        }
-
-        if (newThrowingHandedness is { } th && th != ThrowingHandedness)
-        {
-            ThrowingHandedness = th;
-            changed = true;
-        }
-
         if (changed)
             Raise(new PlayerCoreAttributesUpdated(
-                Id, Name, HeightInches, DebutDate, BirthCity, DateTimeOffset.UtcNow));
+                Id, Name, HeightInches, DebutDate, BirthCity,
+                (timeProvider ?? TimeProvider.System).GetUtcNow()));
 
         return Result.Success;
     }
@@ -289,7 +277,7 @@ public class Player : AggregateRoot<PlayerId>
     /// source. Cross-player uniqueness is enforced at the Application/Infrastructure
     /// boundary by the unique index.
     /// </summary>
-    public ErrorOr<Success> AssignExternalId(PlayerExternalId externalId)
+    public ErrorOr<Success> AssignExternalId(PlayerExternalId externalId, TimeProvider? timeProvider = null)
     {
         if (_externalIds.Any(e => e.Source == externalId.Source && e.Value == externalId.Value))
             return Result.Success; // idempotent
@@ -298,18 +286,22 @@ public class Player : AggregateRoot<PlayerId>
             return PlayerDomainErrors.ExternalIdSourceTaken(externalId.Source);
 
         _externalIds.Add(externalId);
-        Raise(new PlayerExternalIdAssigned(Id, externalId.Source, externalId.Value, DateTimeOffset.UtcNow));
+        Raise(new PlayerExternalIdAssigned(
+            Id, externalId.Source, externalId.Value,
+            (timeProvider ?? TimeProvider.System).GetUtcNow()));
         return Result.Success;
     }
 
     /// <summary>Removes the external id for the given source, if present. Idempotent.</summary>
-    public ErrorOr<Success> RemoveExternalId(PlayerExternalIdSource source)
+    public ErrorOr<Success> RemoveExternalId(PlayerExternalIdSource source, TimeProvider? timeProvider = null)
     {
         var existing = _externalIds.FirstOrDefault(e => e.Source == source);
         if (existing is null) return Result.Success;
 
         _externalIds.Remove(existing);
-        Raise(new PlayerExternalIdRemoved(Id, existing.Source, existing.Value, DateTimeOffset.UtcNow));
+        Raise(new PlayerExternalIdRemoved(
+            Id, existing.Source, existing.Value,
+            (timeProvider ?? TimeProvider.System).GetUtcNow()));
         return Result.Success;
     }
 
@@ -317,7 +309,7 @@ public class Player : AggregateRoot<PlayerId>
     /// Adds a non-primary alias. Idempotent against the normalized form: re-adding an
     /// existing alias is a no-op and returns the existing alias id.
     /// </summary>
-    public ErrorOr<PlayerAliasId> AddAlias(string value, string? source = null)
+    public ErrorOr<PlayerAliasId> AddAlias(string value, string? source = null, TimeProvider? timeProvider = null)
     {
         var alias = new PlayerAlias(PlayerAliasId.New(), value, source, isPrimary: false);
 
@@ -327,12 +319,13 @@ public class Player : AggregateRoot<PlayerId>
 
         _aliases.Add(alias);
         Raise(new PlayerAliasAdded(
-            Id, alias.Id, alias.Value, alias.NormalizedValue, alias.Source, alias.IsPrimary, DateTimeOffset.UtcNow));
+            Id, alias.Id, alias.Value, alias.NormalizedValue, alias.Source, alias.IsPrimary,
+            (timeProvider ?? TimeProvider.System).GetUtcNow()));
         return alias.Id;
     }
 
     /// <summary>Removes an alias by id. The primary alias cannot be removed.</summary>
-    public ErrorOr<Success> RemoveAlias(PlayerAliasId aliasId)
+    public ErrorOr<Success> RemoveAlias(PlayerAliasId aliasId, TimeProvider? timeProvider = null)
     {
         var alias = _aliases.FirstOrDefault(a => a.Id.Equals(aliasId));
         if (alias is null) return Result.Success;
@@ -341,14 +334,14 @@ public class Player : AggregateRoot<PlayerId>
             return PlayerDomainErrors.CannotRemovePrimaryAlias;
 
         _aliases.Remove(alias);
-        Raise(new PlayerAliasRemoved(Id, aliasId, DateTimeOffset.UtcNow));
+        Raise(new PlayerAliasRemoved(Id, aliasId, (timeProvider ?? TimeProvider.System).GetUtcNow()));
         return Result.Success;
     }
 
     /// <summary>
     /// Promotes an existing alias to primary, demoting the current primary. Idempotent.
     /// </summary>
-    public ErrorOr<Success> PromoteAliasToPrimary(PlayerAliasId aliasId)
+    public ErrorOr<Success> PromoteAliasToPrimary(PlayerAliasId aliasId, TimeProvider? timeProvider = null)
     {
         var alias = _aliases.FirstOrDefault(a => a.Id.Equals(aliasId));
         if (alias is null)
@@ -360,7 +353,7 @@ public class Player : AggregateRoot<PlayerId>
         demoted.Demote();
 
         alias.Promote();
-        Raise(new PlayerAliasPromoted(Id, aliasId, demoted.Id, DateTimeOffset.UtcNow));
+        Raise(new PlayerAliasPromoted(Id, aliasId, demoted.Id, (timeProvider ?? TimeProvider.System).GetUtcNow()));
         return Result.Success;
     }
 
@@ -368,12 +361,19 @@ public class Player : AggregateRoot<PlayerId>
     /// Records a status transition. Closes the currently-open period at
     /// <paramref name="effectiveFrom"/> and opens a new period with the new status.
     /// </summary>
-    public ErrorOr<Success> ChangeStatus(PlayerStatus newStatus, DateOnly effectiveFrom)
+    public ErrorOr<Success> ChangeStatus(
+        PlayerStatus newStatus,
+        DateOnly effectiveFrom,
+        TimeProvider? timeProvider = null)
     {
+        var today = DateOnly.FromDateTime((timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime);
         var current = CurrentPeriod;
 
         if (current.Status == PlayerStatus.Deceased)
             return PlayerDomainErrors.InvalidStatusTransition(current.Status, newStatus);
+
+        if (effectiveFrom > today)
+            return PlayerDomainErrors.StatusEffectiveInFuture;
 
         if (effectiveFrom < current.EffectiveFrom)
             return PlayerDomainErrors.StatusEffectiveBeforeCurrentPeriod;
@@ -389,7 +389,8 @@ public class Player : AggregateRoot<PlayerId>
             effectiveFrom,
             effectiveTo: null));
 
-        Raise(new PlayerStatusChanged(Id, previousStatus, newStatus, effectiveFrom, DateTimeOffset.UtcNow));
+        Raise(new PlayerStatusChanged(Id, previousStatus, newStatus, effectiveFrom,
+            (timeProvider ?? TimeProvider.System).GetUtcNow()));
         return Result.Success;
     }
 

@@ -1,4 +1,5 @@
 using ErrorOr;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Commands.Player.AddPlayerAlias;
@@ -10,13 +11,17 @@ namespace PlayerService.Tests.Application.Commands.Player.AddPlayerAlias;
 
 public class AddPlayerAliasCommandHandlerTests
 {
+    private static readonly FakeTimeProvider FakeTime =
+        new(new DateTimeOffset(2026, 4, 8, 0, 0, 0, TimeSpan.Zero));
+
     private readonly Mock<IRepository<DomainPlayer, PlayerId>> _repositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly AddPlayerAliasCommandHandler _handler;
 
     public AddPlayerAliasCommandHandlerTests()
     {
-        _handler = new AddPlayerAliasCommandHandler(_repositoryMock.Object, _unitOfWorkMock.Object);
+        _handler = new AddPlayerAliasCommandHandler(
+            _repositoryMock.Object, _unitOfWorkMock.Object, FakeTime);
     }
 
     [Test]

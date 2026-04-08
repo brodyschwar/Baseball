@@ -1,4 +1,5 @@
 using ErrorOr;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Commands.Player.RemovePlayerExternalId;
@@ -10,13 +11,17 @@ namespace PlayerService.Tests.Application.Commands.Player.RemovePlayerExternalId
 
 public class RemovePlayerExternalIdCommandHandlerTests
 {
+    private static readonly FakeTimeProvider FakeTime =
+        new(new DateTimeOffset(2026, 4, 8, 0, 0, 0, TimeSpan.Zero));
+
     private readonly Mock<IRepository<DomainPlayer, PlayerId>> _repositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly RemovePlayerExternalIdCommandHandler _handler;
 
     public RemovePlayerExternalIdCommandHandlerTests()
     {
-        _handler = new RemovePlayerExternalIdCommandHandler(_repositoryMock.Object, _unitOfWorkMock.Object);
+        _handler = new RemovePlayerExternalIdCommandHandler(
+            _repositoryMock.Object, _unitOfWorkMock.Object, FakeTime);
     }
 
     [Test]

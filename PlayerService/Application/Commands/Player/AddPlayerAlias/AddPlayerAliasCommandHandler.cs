@@ -8,7 +8,8 @@ namespace PlayerService.Application.Commands.Player.AddPlayerAlias;
 
 public class AddPlayerAliasCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<AddPlayerAliasCommand, PlayerAliasId>
 {
     public async Task<ErrorOr<PlayerAliasId>> HandleAsync(
@@ -17,7 +18,7 @@ public class AddPlayerAliasCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var addResult = loadResult.Value.AddAlias(command.Value, command.Source);
+        var addResult = loadResult.Value.AddAlias(command.Value, command.Source, _timeProvider);
         if (addResult.IsError) return addResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);

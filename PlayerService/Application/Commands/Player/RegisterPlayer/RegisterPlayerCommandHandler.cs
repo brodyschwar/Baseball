@@ -13,14 +13,6 @@ public class RegisterPlayerCommandHandler(
     TimeProvider _timeProvider)
     : ICommandHandler<RegisterPlayerCommand, PlayerId>
 {
-    /// <summary>
-    /// SQLSTATE-23505 surfaces from <see cref="IUnitOfWork.CommitAsync"/> as a typed
-    /// conflict — see <c>UnitOfWork.UniqueViolationCode</c>. We rely on the
-    /// <c>ux_player_external_ids_source_value</c> unique index to atomically reject
-    /// duplicate <c>(source, value)</c> assignments instead of doing a non-transactional
-    /// pre-check (which races under concurrent registrations).
-    /// </summary>
-    private const string UniqueViolationCode = "Persistence.UniqueViolation";
 
     public async Task<ErrorOr<PlayerId>> HandleAsync(
         RegisterPlayerCommand command, CancellationToken cancellationToken = default)
@@ -45,7 +37,7 @@ public class RegisterPlayerCommandHandler(
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError)
         {
-            if (commitResult.Errors.Any(e => e.Code == UniqueViolationCode))
+            if (commitResult.Errors.Any(e => e.Code == IUnitOfWork.UniqueViolationCode))
                 return PlayerErrors.ExternalIdConflict(command.InitialExternalIds);
 
             return commitResult.Errors;

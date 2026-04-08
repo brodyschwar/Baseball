@@ -1,4 +1,5 @@
 using ErrorOr;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Commands.Player.RegisterPlayer;
@@ -10,6 +11,9 @@ namespace PlayerService.Tests.Application.Commands.Player.RegisterPlayer;
 
 public class RegisterPlayerCommandHandlerTests
 {
+    private static readonly FakeTimeProvider FakeTime =
+        new(new DateTimeOffset(2026, 4, 8, 0, 0, 0, TimeSpan.Zero));
+
     private readonly Mock<IRepository<DomainPlayer, PlayerId>> _repositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly RegisterPlayerCommandHandler _handler;
@@ -19,7 +23,7 @@ public class RegisterPlayerCommandHandlerTests
         _handler = new RegisterPlayerCommandHandler(
             _repositoryMock.Object,
             _unitOfWorkMock.Object,
-            TimeProvider.System);
+            FakeTime);
     }
 
     [Test]

@@ -75,10 +75,9 @@ public class PlayerMapperTests
     public void Map_ShouldReconcileStatusPeriods()
     {
         // Arrange
-        // PlayerBuilder.Active() uses default statusEffectiveFrom which is today's date (DateTime.UtcNow)
         var player = PlayerBuilder.Active();
-        var nextYear = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(1));
-        player.ChangeStatus(PlayerStatus.Retired, nextYear);
+        var retirementDate = player.StatusHistory.First().EffectiveFrom.AddDays(1);
+        player.ChangeStatus(PlayerStatus.Retired, retirementDate);
         
         var model = new PlayerPersistenceModel();
 
