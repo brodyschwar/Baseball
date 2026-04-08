@@ -167,15 +167,61 @@ Invariant violations throw `DomainException`. Expected failures (not found, conf
 
 ## Persistence Notes
 
-- `PlayerInfo` (flat EF model) + `PlayerMapper` + `PlayerRehydrator`, per repo conventions.
-- Owned-entity collections (or separate tables — TBD when scaffolding) for `PlayerStatusPeriod`, `PlayerAlias`, `PlayerExternalId`.
-- Indexes:
+- Persistence models follow the `*PersistenceModel` naming convention (not `*Info`): `PlayerPersistenceModel`, `PlayerAliasPersistenceModel`, `PlayerStatusPeriodPersistenceModel`, `PlayerExternalIdPersistenceModel`. Hand-written `PlayerMapper` (domain → persistence) and `PlayerRehydrator` (persistence → domain via `Player.Builder`) live in `Infrastructure/Persistence/Mappers/`.
+- **Decision: separate tables, not owned collections.** `PlayerAlias`, `PlayerStatusPeriod`, and `PlayerExternalId` are mapped to their own tables via `IEntityTypeConfiguration` classes in `Infrastructure/Persistence/Configurations/`. This was chosen over EF owned collections to keep the alias trigram index and `(source, value)` uniqueness constraints first-class and queryable, and to allow the `ResolvePlayerByName` raw-SQL path to read from `player_aliases` directly.
+- `PlayerDbContext` implements **two abstractions**: `IPlayerDbContext` (write surface used by repositories / unit of work) and `IPlayerDbQueryContext` (read surface that exposes each `DbSet` as `AsNoTracking()` `IQueryable`). Query handlers depend on `IPlayerDbQueryContext` so they cannot accidentally pollute the change tracker. `pg_trgm` is declared via `HasPostgresExtension("pg_trgm")` in `OnModelCreating`.
+- Indexes (configured in the EF configurations, will be materialized by the first migration):
   - `players (date_of_birth)` — supports DOB-hinted resolution.
   - `player_external_ids (source, value)` UNIQUE.
   - `player_aliases (player_id, normalized_value)` UNIQUE.
   - `player_aliases (normalized_value) USING GIN (gin_trgm_ops)` — fuzzy resolution.
   - `player_status_periods (player_id, effective_from)`.
-- `pg_trgm` extension must be enabled in the migration that creates the alias index.
+- **No EF migrations have been generated yet.** When scaffolding the first migration, ensure the GIN trigram index is emitted with `gin_trgm_ops` (EF will not infer it — likely requires a raw-SQL migration step) and that `pg_trgm` is created before the alias index.
+
+---
+
+## Outbox
+
+The outbox pipeline is implemented and tested. Notable shape (deviates slightly from the generic repo pattern described in the root `CLAUDE.md`):
+
+- `OutboxMessagePersistenceModel` — table row.
+- `IOutboxWriter` / `OutboxWriter` — called by repositories during `SaveChanges` to serialize pulled domain events into outbox rows in the same transaction.
+- `IOutboxEventMapper` (one impl: `PlayerOutboxEventMapper` in `Application/Mappers/`) — maps a domain event to its `OutboxEventTypeAttribute` discriminator and JSON payload. Lives in Application so the mapping stays framework-free.
+- `IOutboxRouteRegistry` / `PlayerOutboxRouteRegistry` + `IOutboxRoute` / `OutboxRoute` — declarative routing from event discriminator → Kafka topic + partition key extractor.
+- `IOutboxMessageDispatcher` / `OutboxMessageDispatcher` — dispatches a single outbox row to its routed destination (currently Kafka; the dispatcher is the seam where the actual broker client is invoked).
+- `IOutboxPoller` / `OutboxPoller` — pulls a batch of unprocessed rows, hands them to the dispatcher, marks processed/failed.
+- `OutboxPollingPublisher` (`BackgroundService`) + `OutboxPollingOptions` — hosts the poller on an interval. Recent commits added this and unit tests for it.
+
+All outbox routes for this service publish to the topic `ref.baseball.players` keyed by `PlayerId`.
+
+---
+
+## Current Implementation Status
+
+As of this writing the service is largely scaffolded against the design above. Quick map of what exists in the tree:
+
+**Domain (`Domain/`)** — fully implemented.
+- `Player` aggregate with `Builder` pattern, `PlayerStatusPeriod` and `PlayerAlias` child entities, `PlayerExternalId` / `PlayerId` / `FullName` / `BirthCity` value objects, all enums, all eight domain events with `OutboxEventTypeAttribute` discriminators matching the table above.
+
+**Application (`Application/`)** — all eight commands implemented with handlers (see folders under `Application/Commands/Player/`). Query side is intentionally split:
+- `Application/Queries/Player/FindPlayerByExternalId/` holds the cross-cutting query that's reused outside the gRPC layer.
+- The remaining read-side handlers (`GetPlayerById`, `GetPlayersByIds`, `GetPlayerByExternalId`, `GetPlayerStatusHistory`, `WasPlayerActiveOn`, `ResolvePlayerByName`) currently live under `Presentation/GRPC/Player/<UseCase>/` next to the gRPC service that consumes them. They are still `IQueryHandler<,>` implementations dispatched through the standard pipeline — only their physical location differs. **If a query ever needs a non-gRPC consumer, lift it to `Application/Queries/Player/` (mirroring `FindPlayerByExternalId`); do not duplicate it.**
+
+**Infrastructure (`Infrastructure/`)** — `PlayerDbContext`, persistence models + EF configurations, `PlayerRepository` (built on a generic `SynchronizedRepository` + `IPersistenceSynchronizer`), `UnitOfWork`, full outbox pipeline (see above), and the `FindPlayerByExternalId` query handler. **No `Migrations/` folder yet** — first migration is still TODO.
+
+**Presentation (`Presentation/`)** — split into two gRPC services:
+- `PlayerCommandGrpcService` — eight command RPCs, each with its own FluentValidation `IValidator<TRequest>` in `Validators/`.
+- `PlayerQueryGrpcService` — six query RPCs.
+- `Translators/` (`PlayerTranslator`, `PlayerAliasTranslator`, `PlayerStatusPeriodTranslator`) implement `ITranslator` and convert domain → proto. `Extensions/ProtoConverters.cs` handles primitive proto ↔ domain conversions (`DateOnly`, enums, value-object constructors). `Extensions/ErrorOrToRpcException.cs` is the `ErrorOr` → `RpcException` mapper used by every RPC at the end of the handler call.
+- Interceptor chain is `ExceptionMappingInterceptor` only (no auth, no tenancy — see Architecture).
+
+**Tests (`PlayerService.Tests/`)** — mirrors the production tree with coverage across Domain, Application (commands + queries + mappers), Infrastructure (repositories, persistence mappers, outbox, queries), and Presentation (translators, validators, gRPC). `Builders/` holds shared test data builders. The most recent commits added tests for the polling publisher; new code should land with corresponding tests in the matching folder.
+
+### Notes on `ResolvePlayerByName`
+
+The handler at `Presentation/GRPC/Player/ResolvePlayerByName/ResolvePlayerByNameQueryHandler.cs` uses `FromSqlInterpolated` against `player_aliases` directly because EF cannot express the `pg_trgm` `%` operator or `similarity()` function. The SQL ranks in PostgreSQL; the wire-level `score` field is recomputed in-process via a small Jaccard-on-trigrams helper so the response carries a comparable number without an extra round-trip. The `player_aliases.normalized_value` column and the GIN trigram index are load-bearing for this query — do not rename the column or drop the index without updating the raw SQL.
+
+The DOB hint is currently a post-filter (year match) over the top-N rows, not a SQL-side filter. If the candidate set grows past a few dozen this should move into the SQL `WHERE` clause.
 
 ---
 
@@ -183,7 +229,8 @@ Invariant violations throw `DomainException`. Expected failures (not found, conf
 
 | Question | Status |
 |---|---|
-| Owned-entity collections vs. separate tables for aliases / status periods | Pending — owned collections likely fine for v1 |
+| First EF migration — including raw SQL for `gin_trgm_ops` index | **Pending — blocker for first deploy.** |
 | `ResolvePlayerByName` similarity threshold default | Pending — start with 0.4, tune from real data |
 | Native-script alias support (e.g. 大谷翔平) — does `pg_trgm` handle it well enough? | Pending — validate on real data, fall back to ICU/phonetic if not |
+| Lift query handlers out of `Presentation/` into `Application/Queries/` once a non-gRPC consumer appears | Deferred — currently only `FindPlayerByExternalId` lives in Application |
 | Bulk ingestion command (`RegisterPlayersBatch`) for backfill | Deferred |
