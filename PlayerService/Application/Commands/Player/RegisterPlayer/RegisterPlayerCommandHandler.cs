@@ -9,7 +9,8 @@ namespace PlayerService.Application.Commands.Player.RegisterPlayer;
 
 public class RegisterPlayerCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IUnitOfWork _unitOfWork)
+    IUnitOfWork _unitOfWork,
+    TimeProvider _timeProvider)
     : ICommandHandler<RegisterPlayerCommand, PlayerId>
 {
     /// <summary>
@@ -33,7 +34,8 @@ public class RegisterPlayerCommandHandler(
             command.HeightInches,
             command.DebutDate,
             statusEffectiveFrom: null,
-            externalIds: command.InitialExternalIds);
+            externalIds: command.InitialExternalIds,
+            timeProvider: _timeProvider);
         if (registerResult.IsError) return registerResult.Errors;
         var player = registerResult.Value;
 

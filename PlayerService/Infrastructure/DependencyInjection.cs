@@ -15,6 +15,7 @@ using PlayerService.Infrastructure.Persistence;
 using PlayerService.Infrastructure.Persistence.Mappers;
 using PlayerService.Infrastructure.Persistence.PersistenceModels;
 using PlayerService.Infrastructure.Queries.Player.FindPlayerByExternalId;
+using PlayerService.Infrastructure.Queries.Player.ResolvePlayerByName;
 using PlayerService.Infrastructure.Repositories;
 using DomainPlayer = PlayerService.Domain.Player.Player;
 
@@ -64,6 +65,10 @@ public static class DependencyInjection
         services.AddScoped<
             IQueryHandler<FindPlayerByExternalIdQuery, FindPlayerByExternalIdResult>,
             FindPlayerByExternalIdQueryHandler>();
+
+        // Trigram alias search — raw SQL, lives behind an interface so the
+        // ResolvePlayerByName handler in Presentation stays testable.
+        services.AddScoped<IPlayerAliasFuzzyQuery, PlayerAliasFuzzyQuery>();
 
         return services;
     }

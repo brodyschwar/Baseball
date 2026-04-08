@@ -148,6 +148,8 @@ Most other services in this repo will hold a `PlayerId` and ask us for shape dat
 
 **Outbox topic:** `ref.baseball.players`. Partition key: `PlayerId`.
 
+**Known v1 limitation — `PlayerRegistered` payload omits the initial status period.** The event carries the player's identity and biographical attributes but not the `effectiveFrom` of the initial Active period. Consumers that need to project status history off events alone cannot reconstruct the initial period from `PlayerRegistered` and must additionally consume `PlayerStatusChanged` (or query the read side). Acceptable for v1; revisit if a downstream consumer needs event-only history.
+
 ---
 
 ## Invariants
@@ -167,7 +169,7 @@ Invariant violations throw `DomainException`. Expected failures (not found, conf
 
 ## Persistence Notes
 
-- Persistence models follow the `*PersistenceModel` naming convention (not `*Info`): `PlayerPersistenceModel`, `PlayerAliasPersistenceModel`, `PlayerStatusPeriodPersistenceModel`, `PlayerExternalIdPersistenceModel`. Hand-written `PlayerMapper` (domain → persistence) and `PlayerRehydrator` (persistence → domain via `Player.Builder`) live in `Infrastructure/Persistence/Mappers/`.
+- Persistence models follow the repo-wide `*PersistenceModel` naming convention: `PlayerPersistenceModel`, `PlayerAliasPersistenceModel`, `PlayerStatusPeriodPersistenceModel`, `PlayerExternalIdPersistenceModel`. Hand-written `PlayerMapper` (domain → persistence) and `PlayerRehydrator` (persistence → domain via `Player.Builder`) live in `Infrastructure/Persistence/Mappers/`.
 - **Decision: separate tables, not owned collections.** `PlayerAlias`, `PlayerStatusPeriod`, and `PlayerExternalId` are mapped to their own tables via `IEntityTypeConfiguration` classes in `Infrastructure/Persistence/Configurations/`. This was chosen over EF owned collections to keep the alias trigram index and `(source, value)` uniqueness constraints first-class and queryable, and to allow the `ResolvePlayerByName` raw-SQL path to read from `player_aliases` directly.
 - `PlayerDbContext` implements **two abstractions**: `IPlayerDbContext` (write surface used by repositories / unit of work) and `IPlayerDbQueryContext` (read surface that exposes each `DbSet` as `AsNoTracking()` `IQueryable`). Query handlers depend on `IPlayerDbQueryContext` so they cannot accidentally pollute the change tracker. `pg_trgm` is declared via `HasPostgresExtension("pg_trgm")` in `OnModelCreating`.
 - Indexes (configured in the EF configurations, will be materialized by the first migration):

@@ -30,6 +30,9 @@ public static class PlayerDomainErrors
     public static Error StatusBeforeBirth =>
         Error.Validation("Player.StatusBeforeBirth", "Player status cannot begin before date of birth.");
 
+    public static Error StatusEffectiveInFuture =>
+        Error.Validation("Player.StatusEffectiveInFuture", "Player status effective-from date cannot be in the future.");
+
     public static Error StatusEffectiveBeforeCurrentPeriod =>
         Error.Validation(
             "Player.StatusEffectiveBeforeCurrentPeriod",

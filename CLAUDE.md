@@ -129,7 +129,7 @@ Each service is its own project in the solution and is split into four layers, e
 │   └── DependencyInjection.cs
 ├── Infrastructure/     # EF Core, persistence, outbox, external integrations
 │   ├── Persistence/
-│   │   ├── <Aggregate>/   # *Info (EF model), *Mapper, *Rehydrator, *Repository
+│   │   ├── <Aggregate>/   # *PersistenceModel (EF model), *Mapper, *Rehydrator, *Repository
 │   │   └── ApplicationDbContext.cs
 │   ├── Outbox/         # OutboxMessage, OutboxPollingPublisher
 │   └── DependencyInjection.cs
@@ -156,14 +156,14 @@ The Domain layer has **zero** framework references. Application depends only on 
 - **One folder per use case** under `Application/<Aggregate>/<UseCase>/`, containing the command/query, its handler, and its FluentValidation validator. This keeps each use case self-contained and easy to find.
 - **`ErrorOr<T>` return types** on every handler. Handlers never throw for expected failures (not found, validation, conflict, business rule violation) — they return `Error.NotFound(...)`, `Error.Validation(...)`, `Error.Conflict(...)`, etc. Exceptions are reserved for true bugs.
 - **FluentValidation** validators are registered per command/query and run by the dispatcher pipeline before the handler executes; validation failures are converted to `ErrorOr` validation errors.
-- **`IRepository<TAggregate>`** abstractions live in Application; concrete EF implementations live in Infrastructure. Repositories expose aggregate-shaped operations (`GetById`, `Add`, `Update`), not generic `IQueryable`.
+- **`IRepository<TAggregate, TId>`** abstractions live in Application; concrete EF implementations live in Infrastructure. Repositories expose aggregate-shaped operations (`GetById`, `Add`, `Update`), not generic `IQueryable`. The `TId` parameter is the aggregate's strongly-typed id value object so repository signatures stay type-safe across aggregates.
 - **`IUnitOfWork`** coordinates atomic commits. Handlers call `repo.Add(aggregate)` then `unitOfWork.SaveChangesAsync(ct)`. SaveChanges atomically persists aggregate mutations **and** outbox messages in a single DB transaction.
 - **`IApplicationDbContext` / `IOutboxDbContext`** abstractions in Application keep handlers free of EF Core types. Infrastructure provides the concrete `DbContext` implementing both.
 - **Identity resolution queries** (e.g. `GetPlayerByMlbId`, `GetTeamByCode`) are first-class queries alongside the canonical `GetPlayerById` — see Identity resolution below.
 
 ### Infrastructure layer
 
-- **Persistence models are separate from domain entities.** EF maps `*Info` classes (e.g. `PlayerInfo`) which are flat persistence DTOs. Hand-written **`*Mapper`** classes convert domain → info on save, and **`*Rehydrator`** classes (implementing `IRehydrator<TAggregate, TInfo>`) reconstruct the domain aggregate from its info representation using the aggregate's `Builder`. This keeps EF concerns out of the domain entirely.
+- **Persistence models are separate from domain entities.** EF maps `*PersistenceModel` classes (e.g. `PlayerPersistenceModel`) which are flat persistence DTOs. Hand-written **`*Mapper`** classes convert domain → persistence model on save, and **`*Rehydrator`** classes (implementing `IRehydrator<TPersistenceModel, TAggregate>`) reconstruct the domain aggregate from its persistence representation using the aggregate's `Builder`. This keeps EF concerns out of the domain entirely.
 - **Repositories** are implemented per aggregate. They use the mapper on save and the rehydrator on load. They also pull domain events from the aggregate and write them to the outbox in the same `DbContext` transaction.
 - **`IPersistenceSynchronizer`** pattern: each repository registers itself with the unit of work as a synchronizer. On `SaveChangesAsync`, the unit of work asks each synchronizer to flush its tracked aggregate state into the `DbContext` before calling `SaveChangesAsync` on EF.
 - **Outbox pattern:**

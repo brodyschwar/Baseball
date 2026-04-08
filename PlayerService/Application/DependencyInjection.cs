@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PlayerService.Application.Abstractions.Messaging;
 using PlayerService.Application.Commands.Player.AddPlayerAlias;
 using PlayerService.Application.Commands.Player.AssignPlayerExternalId;
@@ -16,6 +17,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        // Single shared system clock — handlers that need a clock take TimeProvider
+        // and tests substitute a FakeTimeProvider.
+        services.TryAddSingleton(TimeProvider.System);
+
         services.AddScoped<ICommandHandler<RegisterPlayerCommand, PlayerId>, RegisterPlayerCommandHandler>();
         services.AddScoped<ICommandHandler<UpdatePlayerCoreAttributesCommand>, UpdatePlayerCoreAttributesCommandHandler>();
         services.AddScoped<ICommandHandler<AssignPlayerExternalIdCommand>, AssignPlayerExternalIdCommandHandler>();

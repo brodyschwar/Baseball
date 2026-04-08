@@ -18,7 +18,8 @@ public class RegisterPlayerCommandHandlerTests
     {
         _handler = new RegisterPlayerCommandHandler(
             _repositoryMock.Object,
-            _unitOfWorkMock.Object);
+            _unitOfWorkMock.Object,
+            TimeProvider.System);
     }
 
     [Test]

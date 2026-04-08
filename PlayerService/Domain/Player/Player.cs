@@ -82,9 +82,11 @@ public class Player : AggregateRoot<PlayerId>
         int? heightInches = null,
         DateOnly? debutDate = null,
         DateOnly? statusEffectiveFrom = null,
-        IEnumerable<PlayerExternalId>? externalIds = null)
+        IEnumerable<PlayerExternalId>? externalIds = null,
+        TimeProvider? timeProvider = null)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var clock = timeProvider ?? TimeProvider.System;
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
         if (dateOfBirth >= today)
             return PlayerDomainErrors.DateOfBirthInFuture;
@@ -98,6 +100,8 @@ public class Player : AggregateRoot<PlayerId>
         var statusStart = statusEffectiveFrom ?? today;
         if (statusStart < dateOfBirth)
             return PlayerDomainErrors.StatusBeforeBirth;
+        if (statusStart > today)
+            return PlayerDomainErrors.StatusEffectiveInFuture;
 
         var initialPeriod = new PlayerStatusPeriod(
             PlayerStatusPeriodId.New(),
@@ -127,6 +131,11 @@ public class Player : AggregateRoot<PlayerId>
             statusHistory: new[] { initialPeriod },
             externalIds: seededExternalIds);
 
+        // NOTE (v1): PlayerRegistered intentionally does not include the initial status
+        // period's effective-from date. Downstream consumers projecting status history
+        // off events alone cannot reconstruct the initial Active period from this event
+        // — they need to also consume PlayerStatusChanged or query the read side. This
+        // is acceptable for v1; revisit if a consumer needs event-only history.
         player.Raise(new PlayerRegistered(
             player.Id,
             name,
@@ -137,7 +146,7 @@ public class Player : AggregateRoot<PlayerId>
             throwingHandedness,
             debutDate,
             seededExternalIds,
-            DateTimeOffset.UtcNow));
+            clock.GetUtcNow()));
         return player;
     }
 
