@@ -1,16 +1,15 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Baseball — local development stack
 #
-#   postgres        ← PlayerService backing store (also future sibling services)
-#   kafka           ← single-broker Redpanda-compatible broker in Bitnami KRaft
-#                     mode (no Zookeeper). Plaintext PLAINTEXT://kafka:9092 in
-#                     the compose network; PLAINTEXT_HOST://localhost:9094 from
-#                     the host machine for tools like kcat / Conduktor.
-#   player-service  ← the gRPC service (depends on the two above)
+#   postgres        ← shared PostgreSQL instance; each service owns its own DB.
+#   kafka           ← single-broker KRaft Kafka (no Zookeeper). Inside the
+#                     compose network: kafka:9092. From host: localhost:9094.
+#   player-service  ← PlayerService gRPC (depends on postgres + kafka)
+#   team-service    ← TeamService gRPC   (depends on postgres + kafka)
 #
 # Persistent state lives in named volumes:
 #   - baseball_postgres_data   → /var/lib/postgresql/data
-#   - baseball_kafka_data      → /bitnami/kafka
+#   - baseball_kafka_data      → /var/lib/kafka/data
 #
 # Build:
 #   GITHUB_TOKEN=ghp_xxx docker compose build
@@ -26,9 +25,9 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      # Initial database. PlayerService uses `baseball_players`; additional
-      # services will create their own DBs in this same instance via init
-      # scripts under ./infra/postgres/initdb.
+      # Default database. Each service owns its own DB and auto-creates it via
+      # EF migrations on startup. The POSTGRES_DB value just satisfies the
+      # healthcheck; services that need a different DB connect to it directly.
       POSTGRES_DB: baseball_players
     ports:
       - "5432:5432"
@@ -101,6 +100,29 @@ services:
       OutboxPolling__BatchSize: "100"
     ports:
       - "5062:8080"
+
+  team-service:
+    build:
+      context: .
+      dockerfile: TeamService/Dockerfile
+      secrets:
+        - github_token
+    container_name: baseball-team-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=baseball_teams;Username=postgres;Password=postgres"
+      Kafka__BootstrapServers: "kafka:9092"
+      OutboxPolling__PollIntervalMilliseconds: "1000"
+      OutboxPolling__BatchSize: "100"
+    ports:
+      - "5063:8080"
 
 volumes:
   baseball_postgres_data:
