@@ -1,7 +1,9 @@
+using Baseball.Messaging.Configuration;
+using Baseball.Messaging.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using PlayerService.Application.Abstractions.Messaging;
+using PlayerService.Infrastructure.BackgroundServices;
+using PlayerService.Infrastructure.Outbox;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Mappers;
 using PlayerService.Application.Queries.Player.FindPlayerByExternalId;
@@ -36,6 +38,17 @@ public static class DependencyInjection
         // ── Outbox ────────────────────────────────────────────────────────────
         services.AddSingleton<IOutboxEventMapper, PlayerOutboxEventMapper>();
         services.AddScoped<IOutboxWriter, OutboxWriter>();
+
+        // ── Outbox publisher pipeline ─────────────────────────────────────────
+        var kafkaOptions = configuration.GetSection("Kafka").Get<KafkaOptions>()
+            ?? throw new InvalidOperationException("Missing 'Kafka' configuration section.");
+        services.AddKafkaProducer(kafkaOptions);
+
+        services.Configure<OutboxPollingOptions>(configuration.GetSection("OutboxPolling"));
+        services.AddSingleton<IOutboxRouteRegistry, PlayerOutboxRouteRegistry>();
+        services.AddScoped<IOutboxPoller, OutboxPoller>();
+        services.AddScoped<IOutboxMessageDispatcher, OutboxMessageDispatcher>();
+        services.AddHostedService<OutboxPollingPublisher>();
 
         // ── Repositories ──────────────────────────────────────────────────────
         // Same instance is bound to both IRepository<> and IPersistenceSynchronizer
