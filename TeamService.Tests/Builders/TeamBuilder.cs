@@ -18,6 +18,13 @@ public static class TeamBuilder
         Team.Register(city, nickname, "BOS", new DateOnly(1901, 4, 26)).Value;
 
     /// <summary>
+    /// Returns the Montreal Expos as a single-identity team (before relocation).
+    /// Useful for testing ChangeTeamIdentity and multi-period history scenarios.
+    /// </summary>
+    public static Team Expos() =>
+        Team.Register("Montreal", "Expos", "MON", new DateOnly(1969, 4, 8)).Value;
+
+    /// <summary>
     /// Returns a team that has undergone a relocation: the Montreal Expos became the
     /// Washington Nationals in 2005. Useful for testing multi-period identity history
     /// and alias preservation.

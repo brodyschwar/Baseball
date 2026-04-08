@@ -1,5 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TeamService.Application.Abstractions.Messaging;
+using TeamService.Application.Commands.Team.AddTeamAlias;
+using TeamService.Application.Commands.Team.AssignTeamExternalId;
+using TeamService.Application.Commands.Team.ChangeTeamIdentity;
+using TeamService.Application.Commands.Team.PromoteTeamAliasToPrimary;
+using TeamService.Application.Commands.Team.RegisterTeam;
+using TeamService.Application.Commands.Team.RemoveTeamAlias;
+using TeamService.Application.Commands.Team.RemoveTeamExternalId;
+using TeamService.Domain.ValueObjects;
 
 namespace TeamService.Application;
 
@@ -10,6 +19,14 @@ public static class DependencyInjection
         // Single shared system clock — handlers that need a clock take TimeProvider
         // and tests substitute a FakeTimeProvider.
         services.TryAddSingleton(TimeProvider.System);
+
+        services.AddScoped<ICommandHandler<RegisterTeamCommand, TeamId>,                RegisterTeamCommandHandler>();
+        services.AddScoped<ICommandHandler<ChangeTeamIdentityCommand>,                  ChangeTeamIdentityCommandHandler>();
+        services.AddScoped<ICommandHandler<AssignTeamExternalIdCommand>,                AssignTeamExternalIdCommandHandler>();
+        services.AddScoped<ICommandHandler<RemoveTeamExternalIdCommand>,                RemoveTeamExternalIdCommandHandler>();
+        services.AddScoped<ICommandHandler<AddTeamAliasCommand, TeamAliasId>,           AddTeamAliasCommandHandler>();
+        services.AddScoped<ICommandHandler<RemoveTeamAliasCommand>,                     RemoveTeamAliasCommandHandler>();
+        services.AddScoped<ICommandHandler<PromoteTeamAliasToPrimaryCommand>,           PromoteTeamAliasToPrimaryCommandHandler>();
 
         return services;
     }
