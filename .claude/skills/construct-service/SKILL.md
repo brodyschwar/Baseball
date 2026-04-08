@@ -91,15 +91,15 @@ For proto layout conventions, see `references/phase-guide.md`.
 1. Spawn parallel Explore agents to read:
    - `PlayerService/Infrastructure/Persistence/` (all persistence models, configurations, mappers, rehydrators).
    - `PlayerService/Infrastructure/Repositories/` (PlayerRepository, UnitOfWork, SynchronizedRepository).
-   - `PlayerService/Infrastructure/Outbox/` (OutboxWriter, OutboxPoller, OutboxRouteRegistry, OutboxMessageDispatcher, OutboxRoute).
+   - `PlayerService/Infrastructure/Outbox/` — **read `OutboxWriter` only**. Do NOT implement `OutboxPoller`, `OutboxRouteRegistry`, `OutboxMessageDispatcher`, or `OutboxRoute` in this phase — those are Phase 5 (background workers / message broker wiring).
 2. Create the equivalent files for the new service. Key patterns:
    - `*PersistenceModel` classes are flat EF DTOs — no domain logic.
    - Hand-written `*Mapper` (domain → persistence) and `*Rehydrator` (persistence → domain via Builder) classes.
-   - Repository implements `IPersistenceSynchronizer` and pulls domain events from the aggregate, writing them to the outbox in the same `DbContext` transaction.
+   - Repository implements `IPersistenceSynchronizer` and pulls domain events from the aggregate, writing them to the outbox **via `OutboxWriter`** in the same `DbContext` transaction.
    - `ApplicationDbContext` implements both `IApplicationDbContext` and `IOutboxDbContext`.
    - EF configurations live in `Persistence/Configurations/` — one file per entity.
 3. Write unit tests for mappers and rehydrators (round-trip: build domain entity → map to persistence → rehydrate back → assert equality).
-4. Create `Infrastructure/DependencyInjection.cs` and wire up all infrastructure services.
+4. Create `Infrastructure/DependencyInjection.cs` and wire up all infrastructure services. **Do not register outbox routes or the polling publisher here — that belongs in Phase 5.**
 
 **STOP — present created files and test results. Ask the user to confirm before beginning Phase 4.**
 
@@ -138,10 +138,11 @@ For proto layout conventions, see `references/phase-guide.md`.
 
 1. Read `PlayerService/Infrastructure/BackgroundServices/OutboxPollingPublisher.cs` and `OutboxPollingOptions.cs`.
 2. Read `PlayerService/Application/Mappers/PlayerOutboxEventMapper.cs` to understand the domain-event → integration-event mapping pattern.
-3. Create the equivalent `{Service}OutboxEventMapper.cs` in `Application/Mappers/`, mapping each `[OutboxEventTypeAttribute]` discriminator to its corresponding `Baseball.Contracts.{Service}.Events.*` record.
-4. Register outbox routes in `Infrastructure/DependencyInjection.cs` via `OutboxRouteRegistry` — one route per domain event type, pointing to the correct Kafka topic (`ref.baseball.{service-plural}`).
-5. Wire `OutboxPollingPublisher` as a `BackgroundService` in DI.
-6. Write tests for the event mapper (assert correct integration event type and field mappings per discriminator).
+3. **Look up the Kafka topic names** for this service in the `Baseball.SharedKernel` repository at `/Users/brodyschwartz/RiderProjects/Baseball.SharedKernel/`. Topic names are defined there — do not guess or invent them. The root CLAUDE.md lists the topic naming convention (`ref.baseball.{service-plural}`) but the SharedKernel is the authoritative source for exact topic strings in use.
+4. Create the equivalent `{Service}OutboxEventMapper.cs` in `Application/Mappers/`, mapping each `[OutboxEventTypeAttribute]` discriminator to its corresponding `Baseball.Contracts.{Service}.Events.*` record.
+5. Register outbox routes in `Infrastructure/DependencyInjection.cs` via `OutboxRouteRegistry` — one route per domain event type, pointing to the correct Kafka topic looked up in step 3.
+6. Wire `OutboxPollingPublisher` as a `BackgroundService` in DI.
+7. Write tests for the event mapper (assert correct integration event type and field mappings per discriminator).
 
 **STOP — show created files and test results. Ask the user to confirm before beginning Phase 6.**
 
