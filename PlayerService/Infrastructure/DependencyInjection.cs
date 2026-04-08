@@ -1,0 +1,57 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using PlayerService.Application.Abstractions.Messaging;
+using PlayerService.Application.Abstractions.Repositories;
+using PlayerService.Application.Mappers;
+using PlayerService.Application.Queries.Player.FindPlayerByExternalId;
+using PlayerService.Domain.ValueObjects;
+using PlayerService.Infrastructure.Abstractions;
+using PlayerService.Infrastructure.Abstractions.Mapping;
+using PlayerService.Infrastructure.Abstractions.Outbox;
+using PlayerService.Infrastructure.Persistence;
+using PlayerService.Infrastructure.Persistence.Mappers;
+using PlayerService.Infrastructure.Persistence.PersistenceModels;
+using PlayerService.Infrastructure.Queries.Player.FindPlayerByExternalId;
+using PlayerService.Infrastructure.Repositories;
+using DomainPlayer = PlayerService.Domain.Player.Player;
+
+namespace PlayerService.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        // ── Persistence ───────────────────────────────────────────────────────
+        services.AddDbContext<PlayerDbContext>(options =>
+            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+
+        services.AddScoped<IPlayerDbContext>(sp => sp.GetRequiredService<PlayerDbContext>());
+        services.AddScoped<IPlayerDbQueryContext>(sp => sp.GetRequiredService<PlayerDbContext>());
+
+        // ── Mapping ───────────────────────────────────────────────────────────
+        services.AddSingleton<IMapper<DomainPlayer, PlayerPersistenceModel>, PlayerMapper>();
+        services.AddSingleton<IRehydrator<PlayerPersistenceModel, DomainPlayer>, PlayerRehydrator>();
+
+        // ── Outbox ────────────────────────────────────────────────────────────
+        services.AddSingleton<IOutboxEventMapper, PlayerOutboxEventMapper>();
+        services.AddScoped<IOutboxWriter, OutboxWriter>();
+
+        // ── Repositories ──────────────────────────────────────────────────────
+        // Same instance is bound to both IRepository<> and IPersistenceSynchronizer
+        // so the unit of work picks it up alongside the application's writes.
+        services.AddScoped<PlayerRepository>();
+        services.AddScoped<IRepository<DomainPlayer, PlayerId>>(sp => sp.GetRequiredService<PlayerRepository>());
+        services.AddScoped<IPersistenceSynchronizer>(sp => sp.GetRequiredService<PlayerRepository>());
+
+        // ── Unit of Work ──────────────────────────────────────────────────────
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        // ── Internal queries ──────────────────────────────────────────────────
+        services.AddScoped<
+            IQueryHandler<FindPlayerByExternalIdQuery, FindPlayerByExternalIdResult>,
+            FindPlayerByExternalIdQueryHandler>();
+
+        return services;
+    }
+}

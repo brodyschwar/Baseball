@@ -1,0 +1,30 @@
+using Microsoft.Extensions.DependencyInjection;
+using PlayerService.Application.Abstractions.Messaging;
+using PlayerService.Application.Commands.Player.AddPlayerAlias;
+using PlayerService.Application.Commands.Player.AssignPlayerExternalId;
+using PlayerService.Application.Commands.Player.ChangePlayerStatus;
+using PlayerService.Application.Commands.Player.PromotePlayerAliasToPrimary;
+using PlayerService.Application.Commands.Player.RegisterPlayer;
+using PlayerService.Application.Commands.Player.RemovePlayerAlias;
+using PlayerService.Application.Commands.Player.RemovePlayerExternalId;
+using PlayerService.Application.Commands.Player.UpdatePlayerCoreAttributes;
+using PlayerService.Domain.ValueObjects;
+
+namespace PlayerService.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddScoped<ICommandHandler<RegisterPlayerCommand, PlayerId>, RegisterPlayerCommandHandler>();
+        services.AddScoped<ICommandHandler<UpdatePlayerCoreAttributesCommand>, UpdatePlayerCoreAttributesCommandHandler>();
+        services.AddScoped<ICommandHandler<AssignPlayerExternalIdCommand>, AssignPlayerExternalIdCommandHandler>();
+        services.AddScoped<ICommandHandler<RemovePlayerExternalIdCommand>, RemovePlayerExternalIdCommandHandler>();
+        services.AddScoped<ICommandHandler<AddPlayerAliasCommand, PlayerAliasId>, AddPlayerAliasCommandHandler>();
+        services.AddScoped<ICommandHandler<RemovePlayerAliasCommand>, RemovePlayerAliasCommandHandler>();
+        services.AddScoped<ICommandHandler<PromotePlayerAliasToPrimaryCommand>, PromotePlayerAliasToPrimaryCommandHandler>();
+        services.AddScoped<ICommandHandler<ChangePlayerStatusCommand>, ChangePlayerStatusCommandHandler>();
+
+        return services;
+    }
+}

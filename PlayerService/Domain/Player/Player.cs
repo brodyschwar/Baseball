@@ -118,7 +118,17 @@ public class Player : AggregateRoot<PlayerId>
             statusHistory: new[] { initialPeriod },
             externalIds: seededExternalIds);
 
-        player.Raise(new PlayerRegistered(player.Id, name, dateOfBirth, DateTimeOffset.UtcNow));
+        player.Raise(new PlayerRegistered(
+            player.Id,
+            name,
+            dateOfBirth,
+            birthCity,
+            heightInches,
+            battingHandedness,
+            throwingHandedness,
+            debutDate,
+            seededExternalIds,
+            DateTimeOffset.UtcNow));
         return player;
     }
 
@@ -249,7 +259,8 @@ public class Player : AggregateRoot<PlayerId>
         }
 
         if (changed)
-            Raise(new PlayerCoreAttributesUpdated(Id, DateTimeOffset.UtcNow));
+            Raise(new PlayerCoreAttributesUpdated(
+                Id, Name, HeightInches, DebutDate, BirthCity, DateTimeOffset.UtcNow));
     }
 
     /// <summary>
@@ -293,7 +304,8 @@ public class Player : AggregateRoot<PlayerId>
             return existing.Id;
 
         _aliases.Add(alias);
-        Raise(new PlayerAliasAdded(Id, alias.Id, alias.Value, alias.Source, DateTimeOffset.UtcNow));
+        Raise(new PlayerAliasAdded(
+            Id, alias.Id, alias.Value, alias.NormalizedValue, alias.Source, alias.IsPrimary, DateTimeOffset.UtcNow));
         return alias.Id;
     }
 
@@ -320,11 +332,11 @@ public class Player : AggregateRoot<PlayerId>
 
         if (alias.IsPrimary) return;
 
-        foreach (var existing in _aliases.Where(a => a.IsPrimary))
-            existing.Demote();
+        var demoted = _aliases.Single(a => a.IsPrimary);
+        demoted.Demote();
 
         alias.Promote();
-        Raise(new PlayerAliasPromoted(Id, aliasId, DateTimeOffset.UtcNow));
+        Raise(new PlayerAliasPromoted(Id, aliasId, demoted.Id, DateTimeOffset.UtcNow));
     }
 
     /// <summary>
