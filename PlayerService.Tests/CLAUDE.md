@@ -13,6 +13,14 @@ for name disambiguation across heterogeneous data feeds, external system identif
 must give us confidence that identity resolution, alias management, and status
 transitions are correct, since downstream prediction services depend on them.
 
+## Key Test Dependencies
+
+| Package | Version | Purpose |
+|---|---|---|
+| `NUnit` | 4.x | Test framework |
+| `Moq` | 4.x | Mocking repository / unit-of-work interfaces |
+| `Microsoft.Extensions.TimeProvider.Testing` | 9.x | `FakeTimeProvider` for deterministic clock injection |
+
 ---
 
 ## Project Structure
@@ -276,10 +284,28 @@ boundary.
 |---|---|
 | `IRepository<Player, PlayerId>` | Yes — represents a DB boundary |
 | `IUnitOfWork` | Yes — represents a DB transaction boundary |
-| Clocks / external system clients | Yes — represents an infrastructure boundary |
+| `TimeProvider` (clocks) | No — use `FakeTimeProvider` from `Microsoft.Extensions.TimeProvider.Testing` |
+| Other external system clients | Yes — represents an infrastructure boundary |
 | `Player` aggregate / `PlayerAlias` / `PlayerStatusPeriod` | No — construct real instances via builders |
 | Value objects (`FullName`, `PlayerExternalId`, IDs) | No — construct real instances |
 | Commands / queries | No — they are plain data records |
+
+### `FakeTimeProvider` pattern
+
+All command handlers accept a `TimeProvider` constructor parameter. Inject a pinned
+`FakeTimeProvider` in every handler test to keep timestamps deterministic:
+
+```csharp
+private static readonly FakeTimeProvider FakeTime =
+    new(new DateTimeOffset(2026, 4, 8, 0, 0, 0, TimeSpan.Zero));
+
+// constructor
+_handler = new SomeCommandHandler(_repositoryMock.Object, _unitOfWorkMock.Object, FakeTime);
+```
+
+Use a `static readonly` field (not `[SetUp]`) so the instance is shared across all tests
+in the fixture — `FakeTimeProvider` is stateless for read-only usage and there is no need
+to reset it between tests.
 
 ---
 
@@ -302,17 +328,23 @@ fields each test cares about. Prefer `Active()`, `Retired()`, `WithAlias(...)`,
 ```csharp
 public static class PlayerBuilder
 {
+    // statusEffectiveFrom is pinned to a fixed past date so that tests using
+    // statusHistory.First().EffectiveFrom.AddDays(1) as a ChangeStatus argument
+    // remain safely in the past regardless of when the tests run.
     public static Player Active(string first = "Shohei", string last = "Ohtani") =>
-        Player.Builder.New()
-            .AsNewEntity()
-            .WithFullName(new FullName(first, last))
-            .WithDateOfBirth(new DateOnly(1994, 7, 5))
-            .WithBattingHandedness(BattingHandedness.Left)
-            .WithThrowingHandedness(ThrowingHandedness.Right)
-            .WithStatus(PlayerStatus.Active)
-            .Build();
+        Player.Register(
+            new FullName(first, last),
+            new DateOnly(1994, 7, 5),
+            new BirthCity("Oshu", "Japan", "Iwate"),
+            BattingHandedness.Left,
+            ThrowingHandedness.Right,
+            heightInches: 76,
+            debutDate: new DateOnly(2018, 3, 29),
+            statusEffectiveFrom: new DateOnly(2018, 3, 29)).Value;
 }
 ```
+
+**Why the fixed `statusEffectiveFrom`:** `ChangeStatus` enforces that `effectiveFrom` is not in the future. If `statusEffectiveFrom` defaulted to `DateOnly.FromDateTime(DateTime.UtcNow)`, then calling `player.StatusHistory.First().EffectiveFrom.AddDays(1)` in a test would produce a tomorrow date and trigger the domain guard. Pinning to `2018-03-29` keeps all relative-date patterns in tests safely in the past.
 
 ---
 

@@ -102,13 +102,13 @@ Most other services in this repo will hold a `PlayerId` and ask us for shape dat
 | Command | Notes |
 |---|---|
 | `RegisterPlayer` | name, DOB, handedness, birth city, optional height/debut, optional initial external IDs. Auto-creates the primary alias from `FullName`. Raises `PlayerRegistered` and an initial `PlayerStatusPeriod(Active, today)`. |
-| `UpdatePlayerCoreAttributes` | name, height, debut date, birth city corrections. Renaming auto-updates the primary alias. |
+| `UpdatePlayerCoreAttributes` | name, height, debut date, birth city corrections. Renaming auto-updates the primary alias. `BattingHandedness` and `ThrowingHandedness` are immutable after registration — they are not updatable via this command. |
 | `AssignPlayerExternalId` | `(source, value)`. Conflict if `(source, value)` already exists on another player. |
 | `RemovePlayerExternalId` | `(source)`. |
 | `AddPlayerAlias` | `(value, source?)`. Normalizes; conflict if `(player, normalized value)` already exists. |
 | `RemovePlayerAlias` | by `PlayerAliasId`. Cannot remove primary. |
 | `PromotePlayerAliasToPrimary` | flips `IsPrimary` and demotes the previous primary. |
-| `ChangePlayerStatus` | `(newStatus, effectiveFrom)`. Closes the current open period at `effectiveFrom` and opens a new one. Validates that `effectiveFrom` is not before the current period's start. |
+| `ChangePlayerStatus` | `(newStatus, effectiveFrom)`. Closes the current open period at `effectiveFrom` and opens a new one. Validates that `effectiveFrom` is not before the current period's start and is not in the future. |
 
 ### Queries
 
@@ -161,7 +161,7 @@ Most other services in this repo will hold a `PlayerId` and ask us for shape dat
 - `(Source, Value)` on `PlayerExternalId` is globally unique. Enforced by unique index + Application-layer conflict check.
 - `(PlayerId, NormalizedAliasValue)` is unique per player.
 - `StatusHistory` is non-empty, contiguous, non-overlapping, ordered by `EffectiveFrom`. Exactly one period has `EffectiveTo == null`.
-- `ChangePlayerStatus.effectiveFrom` must be `>=` the open period's `EffectiveFrom`.
+- `ChangePlayerStatus.effectiveFrom` must be `>=` the open period's `EffectiveFrom` and `<=` today (future-dated status changes are rejected).
 
 Invariant violations throw `DomainException`. Expected failures (not found, conflict, validation) flow through `ErrorOr` and never throw.
 
@@ -204,8 +204,9 @@ As of this writing the service is largely scaffolded against the design above. Q
 
 **Domain (`Domain/`)** — fully implemented.
 - `Player` aggregate with `Builder` pattern, `PlayerStatusPeriod` and `PlayerAlias` child entities, `PlayerExternalId` / `PlayerId` / `FullName` / `BirthCity` value objects, all enums, all eight domain events with `OutboxEventTypeAttribute` discriminators matching the table above.
+- All mutating methods on `Player` (`ChangeStatus`, `UpdateCoreAttributes`, `AssignExternalId`, `RemoveExternalId`, `AddAlias`, `RemoveAlias`, `PromoteAliasToPrimary`) accept a `TimeProvider? timeProvider = null` parameter. When provided, event `OccurredAt` timestamps are sourced from the injected clock; when omitted, `TimeProvider.System` is used. Command handlers always inject the registered `TimeProvider` so timestamps are testable via `FakeTimeProvider`.
 
-**Application (`Application/`)** — all eight commands implemented with handlers (see folders under `Application/Commands/Player/`). Query side is intentionally split:
+**Application (`Application/`)** — all eight commands implemented with handlers (see folders under `Application/Commands/Player/`). `IUnitOfWork` (in `Application/Abstractions/Repositories/`) declares `public const string UniqueViolationCode = "Persistence.UniqueViolation"` so handlers can reference the constant without depending on the Infrastructure `UnitOfWork` class. Query side is intentionally split:
 - `Application/Queries/Player/FindPlayerByExternalId/` holds the cross-cutting query that's reused outside the gRPC layer.
 - The remaining read-side handlers (`GetPlayerById`, `GetPlayersByIds`, `GetPlayerByExternalId`, `GetPlayerStatusHistory`, `WasPlayerActiveOn`, `ResolvePlayerByName`) currently live under `Presentation/GRPC/Player/<UseCase>/` next to the gRPC service that consumes them. They are still `IQueryHandler<,>` implementations dispatched through the standard pipeline — only their physical location differs. **If a query ever needs a non-gRPC consumer, lift it to `Application/Queries/Player/` (mirroring `FindPlayerByExternalId`); do not duplicate it.**
 
@@ -223,7 +224,7 @@ As of this writing the service is largely scaffolded against the design above. Q
 
 The handler at `Presentation/GRPC/Player/ResolvePlayerByName/ResolvePlayerByNameQueryHandler.cs` uses `FromSqlInterpolated` against `player_aliases` directly because EF cannot express the `pg_trgm` `%` operator or `similarity()` function. The SQL ranks in PostgreSQL; the wire-level `score` field is recomputed in-process via a small Jaccard-on-trigrams helper so the response carries a comparable number without an extra round-trip. The `player_aliases.normalized_value` column and the GIN trigram index are load-bearing for this query — do not rename the column or drop the index without updating the raw SQL.
 
-The DOB hint is currently a post-filter (year match) over the top-N rows, not a SQL-side filter. If the candidate set grows past a few dozen this should move into the SQL `WHERE` clause.
+The DOB hint (year) is applied as a SQL-side `WHERE` clause filter inside `PlayerAliasFuzzyQuery`, not as a post-`LIMIT` filter. This means only aliases belonging to players born in the hinted year are returned from the database.
 
 ---
 
