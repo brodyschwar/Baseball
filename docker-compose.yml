@@ -1,0 +1,113 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Baseball — local development stack
+#
+#   postgres        ← PlayerService backing store (also future sibling services)
+#   kafka           ← single-broker Redpanda-compatible broker in Bitnami KRaft
+#                     mode (no Zookeeper). Plaintext PLAINTEXT://kafka:9092 in
+#                     the compose network; PLAINTEXT_HOST://localhost:9094 from
+#                     the host machine for tools like kcat / Conduktor.
+#   player-service  ← the gRPC service (depends on the two above)
+#
+# Persistent state lives in named volumes:
+#   - baseball_postgres_data   → /var/lib/postgresql/data
+#   - baseball_kafka_data      → /bitnami/kafka
+#
+# Build:
+#   GITHUB_TOKEN=ghp_xxx docker compose build
+# Up:
+#   docker compose up -d
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: baseball-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      # Initial database. PlayerService uses `baseball_players`; additional
+      # services will create their own DBs in this same instance via init
+      # scripts under ./infra/postgres/initdb.
+      POSTGRES_DB: baseball_players
+    ports:
+      - "5432:5432"
+    volumes:
+      - baseball_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d baseball_players"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: baseball-kafka
+    restart: unless-stopped
+    ports:
+      # Host-side listener for tools running on your laptop.
+      - "9094:9094"
+    environment:
+      # ── KRaft (no Zookeeper) ────────────────────────────────────────────
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      CLUSTER_ID: "baseball-kraft-cluster-0"
+      # ── Listeners ───────────────────────────────────────────────────────
+      # PLAINTEXT       → reachable from other compose services as kafka:9092
+      # CONTROLLER      → internal KRaft quorum
+      # PLAINTEXT_HOST  → reachable from the host as localhost:9094
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:9094"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9094"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      # ── Single-node defaults ────────────────────────────────────────────
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+    volumes:
+      - baseball_kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  player-service:
+    build:
+      context: .
+      dockerfile: PlayerService/Dockerfile
+      secrets:
+        - github_token
+    container_name: baseball-player-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      # Override appsettings.json — config keys use __ as the section separator.
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=baseball_players;Username=postgres;Password=postgres"
+      Kafka__BootstrapServers: "kafka:9092"
+      OutboxPolling__PollIntervalMilliseconds: "1000"
+      OutboxPolling__BatchSize: "100"
+    ports:
+      - "5062:8080"
+
+volumes:
+  baseball_postgres_data:
+    name: baseball_postgres_data
+  baseball_kafka_data:
+    name: baseball_kafka_data
+
+secrets:
+  github_token:
+    environment: GITHUB_TOKEN

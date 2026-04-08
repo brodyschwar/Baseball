@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+**/.git/
+**/.gitignore
+**/.dockerignore
+**/Dockerfile
+**/docker-compose*.yml
+**/*.user
+**/*.suo
+**/.DS_Store
+**/TestResults/
+PlayerService.Tests/
+*.sln.DotSettings.user
