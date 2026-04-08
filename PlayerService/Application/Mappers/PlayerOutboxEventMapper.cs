@@ -11,7 +11,7 @@ namespace PlayerService.Application.Mappers;
 /// <c>Baseball.Contracts.Player.Events.*</c> integration events that get serialized
 /// into the outbox payload and ultimately published downstream.
 /// </summary>
-internal sealed class PlayerOutboxEventMapper : IOutboxEventMapper
+public sealed class PlayerOutboxEventMapper : IOutboxEventMapper
 {
     public object ToContract(IDomainEvent domainEvent) => domainEvent switch
     {

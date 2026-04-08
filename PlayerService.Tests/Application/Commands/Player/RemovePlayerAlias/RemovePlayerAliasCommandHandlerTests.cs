@@ -1,0 +1,46 @@
+using ErrorOr;
+using Moq;
+using PlayerService.Application.Abstractions.Repositories;
+using PlayerService.Application.Commands.Player.RemovePlayerAlias;
+using PlayerService.Domain.ValueObjects;
+using PlayerService.Tests.Builders;
+using DomainPlayer = PlayerService.Domain.Player.Player;
+
+namespace PlayerService.Tests.Application.Commands.Player.RemovePlayerAlias;
+
+public class RemovePlayerAliasCommandHandlerTests
+{
+    private readonly Mock<IRepository<DomainPlayer, PlayerId>> _repositoryMock = new();
+    private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
+    private readonly RemovePlayerAliasCommandHandler _handler;
+
+    public RemovePlayerAliasCommandHandlerTests()
+    {
+        _handler = new RemovePlayerAliasCommandHandler(_repositoryMock.Object, _unitOfWorkMock.Object);
+    }
+
+    [Test]
+    public async Task HandleAsync_ValidCommand_ShouldRemoveAliasAndCommit()
+    {
+        // Arrange
+        var player = PlayerBuilder.Active();
+        var aliasId = player.AddAlias("Another Alias", "Source");
+        var command = new RemovePlayerAliasCommand(player.Id, aliasId);
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(player.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<DomainPlayer>)player);
+
+        _unitOfWorkMock
+            .Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success);
+
+        // Act
+        var result = await _handler.HandleAsync(command);
+
+        // Assert
+        Assert.That(result.IsError, Is.False);
+        Assert.That(player.Aliases.Any(a => a.Id == command.AliasId), Is.False);
+        _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+}

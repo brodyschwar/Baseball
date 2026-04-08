@@ -12,7 +12,7 @@ public static class ProtoConverters
     // ── Date ──────────────────────────────────────────────────────────────────
     /// <summary>A proto Date with year/month/day == 0 is treated as unset.</summary>
     public static bool IsUnset(this Date? date) =>
-        date is null || (date.Year == 0 && date.Month == 0 && date.Day == 0);
+        date is null or { Year: 0, Month: 0, Day: 0 };
 
     public static DateOnly ToDateOnly(this Date date) =>
         new(date.Year, date.Month, date.Day);
