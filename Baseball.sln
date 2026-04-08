@@ -8,6 +8,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamService", "TeamService\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamService.Tests", "TeamService.Tests\TeamService.Tests.csproj", "{E4B9C5D3-2E6F-5A78-9ABC-DEF012345678}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StadiumService", "StadiumService\StadiumService.csproj", "{28F19A62-D5CD-40D5-B202-AB7FAB1ADA9D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StadiumService.Tests", "StadiumService.Tests\StadiumService.Tests.csproj", "{A1C8D9E4-3F7B-4A56-9BCD-EF2345678901}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +34,13 @@ Global
 		{E4B9C5D3-2E6F-5A78-9ABC-DEF012345678}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E4B9C5D3-2E6F-5A78-9ABC-DEF012345678}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E4B9C5D3-2E6F-5A78-9ABC-DEF012345678}.Release|Any CPU.Build.0 = Release|Any CPU
+		{28F19A62-D5CD-40D5-B202-AB7FAB1ADA9D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{28F19A62-D5CD-40D5-B202-AB7FAB1ADA9D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{28F19A62-D5CD-40D5-B202-AB7FAB1ADA9D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{28F19A62-D5CD-40D5-B202-AB7FAB1ADA9D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1C8D9E4-3F7B-4A56-9BCD-EF2345678901}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1C8D9E4-3F7B-4A56-9BCD-EF2345678901}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1C8D9E4-3F7B-4A56-9BCD-EF2345678901}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1C8D9E4-3F7B-4A56-9BCD-EF2345678901}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
