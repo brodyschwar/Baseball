@@ -54,9 +54,6 @@ public abstract class SynchronizedRepository<TAggregateRoot, TId, TPersistenceMo
         if (rehydrateResult.IsError) return rehydrateResult.Errors;
 
         var aggregate = rehydrateResult.Value;
-        // Drain any events emitted as a side-effect of rehydration (should be zero).
-        aggregate.PullDomainEvents();
-
         _cache[id] = (aggregate, modelResult.Value);
         return aggregate;
     }
@@ -128,13 +125,15 @@ public abstract class SynchronizedRepository<TAggregateRoot, TId, TPersistenceMo
     // ── Helpers ───────────────────────────────────────────────────────────────
     private ErrorOr<Success> WriteOutboxMessages(TAggregateRoot aggregate)
     {
-        // PullDomainEvents drains the aggregate's queue so re-running Synchronize
+        // Drain the aggregate's queue so re-running Synchronize
         // (or saving the same aggregate twice) does not double-publish.
-        foreach (var @event in aggregate.PullDomainEvents())
+        foreach (var @event in aggregate.DomainEvents)
         {
             var result = _outboxWriter.Write(@event);
             if (result.IsError) return result.Errors;
         }
+
+        aggregate.ClearDomainEvents();
 
         return Result.Success;
     }

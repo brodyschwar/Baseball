@@ -7,12 +7,7 @@ public abstract class AggregateRoot<TId>(TId id) : Entity<TId>(id)
 
     public IReadOnlyList<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
-    public IReadOnlyList<IDomainEvent> PullDomainEvents()
-    {
-        var events = _domainEvents.ToList();
-        _domainEvents.Clear();
-        return events;
-    }
+    public void ClearDomainEvents() => _domainEvents.Clear();
 
     protected void Raise(IDomainEvent @event) => _domainEvents.Add(@event);
 }

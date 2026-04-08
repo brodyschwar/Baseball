@@ -28,7 +28,7 @@ public static class PlayerBuilder
             debutDate: new DateOnly(2001, 4, 2));
         
         player.ChangeStatus(PlayerStatus.Retired, new DateOnly(2019, 3, 21));
-        player.PullDomainEvents(); // Clear events from creation/status change
+        player.ClearDomainEvents(); // Clear events from creation/status change
         return player;
     }
 }

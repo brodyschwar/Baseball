@@ -24,7 +24,7 @@ public class PlayerTests
         Assert.That(player.CurrentStatus, Is.EqualTo(PlayerStatus.Active));
         Assert.That(player.Aliases, Has.Exactly(1).Matches<PlayerAlias>(a => a.IsPrimary && a.Value == name.Display));
         
-        var events = player.PullDomainEvents();
+        var events = player.DomainEvents;
         Assert.That(events, Has.Some.InstanceOf<PlayerRegistered>());
     }
 
@@ -40,12 +40,12 @@ public class PlayerTests
     public void TestAddAlias_WhenNew_AddsAliasAndRaisesEvent()
     {
         var player = PlayerBuilder.Active();
-        player.PullDomainEvents(); // Clear registration events
+        player.ClearDomainEvents(); // Clear registration events
 
         var result = player.AddAlias("Sho-time", "manual");
 
         Assert.That(player.Aliases, Has.Some.Matches<PlayerAlias>(a => a.Value == "Sho-time"));
-        Assert.That(player.PullDomainEvents(), Has.Some.InstanceOf<PlayerAliasAdded>());
+        Assert.That(player.DomainEvents, Has.Some.InstanceOf<PlayerAliasAdded>());
     }
 
     [Test]
@@ -53,25 +53,25 @@ public class PlayerTests
     {
         var player = PlayerBuilder.Active();
         var id1 = player.AddAlias("Sho-time");
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         var id2 = player.AddAlias("SHO-TIME");
 
         Assert.That(id2, Is.EqualTo(id1));
-        Assert.That(player.PullDomainEvents(), Is.Empty);
+        Assert.That(player.DomainEvents, Is.Empty);
     }
 
     [Test]
     public void TestAssignExternalId_WhenNewSource_AddsAndRaisesEvent()
     {
         var player = PlayerBuilder.Active();
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         var externalId = new PlayerExternalId(PlayerExternalIdSource.MlbStatsApi, "12345");
         player.AssignExternalId(externalId);
 
         Assert.That(player.ExternalIds, Contains.Item(externalId));
-        Assert.That(player.PullDomainEvents(), Has.Some.InstanceOf<PlayerExternalIdAssigned>());
+        Assert.That(player.DomainEvents, Has.Some.InstanceOf<PlayerExternalIdAssigned>());
     }
 
     [Test]
@@ -79,25 +79,25 @@ public class PlayerTests
     {
         var player = PlayerBuilder.Active();
         var effectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow);
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         player.ChangeStatus(PlayerStatus.Retired, effectiveFrom);
 
         Assert.That(player.CurrentStatus, Is.EqualTo(PlayerStatus.Retired));
         Assert.That(player.StatusHistory, Has.Exactly(2).Items);
-        Assert.That(player.PullDomainEvents(), Has.Some.InstanceOf<PlayerStatusChanged>());
+        Assert.That(player.DomainEvents, Has.Some.InstanceOf<PlayerStatusChanged>());
     }
 
     [Test]
     public void TestChangeStatus_WhenTransitioningToSameStatus_IsIdempotent()
     {
         var player = PlayerBuilder.Active();
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         player.ChangeStatus(PlayerStatus.Active, DateOnly.FromDateTime(DateTime.UtcNow));
         
         Assert.That(player.CurrentStatus, Is.EqualTo(PlayerStatus.Active));
-        Assert.That(player.PullDomainEvents(), Is.Empty);
+        Assert.That(player.DomainEvents, Is.Empty);
     }
 
     [Test]
@@ -108,7 +108,7 @@ public class PlayerTests
         // If it should, Player.cs needs to be updated.
         var player = PlayerBuilder.Active("Shohei", "Ohtani");
         var aliasId = player.AddAlias("Sho Ohtani");
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         player.PromoteAliasToPrimary(aliasId);
 
@@ -116,7 +116,7 @@ public class PlayerTests
         Assert.That(primary.Id, Is.EqualTo(aliasId));
         // Note: FullName remains "Shohei Ohtani" unless we decide it should change.
         Assert.That(player.Name.Display, Is.EqualTo("Shohei Ohtani")); 
-        Assert.That(player.PullDomainEvents(), Has.Some.InstanceOf<PlayerAliasPromoted>());
+        Assert.That(player.DomainEvents, Has.Some.InstanceOf<PlayerAliasPromoted>());
     }
 
     [Test]
@@ -138,12 +138,12 @@ public class PlayerTests
     public void TestUpdateCoreAttributes_WhenChanged_RaisesEvent()
     {
         var player = PlayerBuilder.Active();
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         player.UpdateCoreAttributes(newHeightInches: 77);
 
         Assert.That(player.HeightInches, Is.EqualTo(77));
-        Assert.That(player.PullDomainEvents(), Has.Some.InstanceOf<PlayerCoreAttributesUpdated>());
+        Assert.That(player.DomainEvents, Has.Some.InstanceOf<PlayerCoreAttributesUpdated>());
     }
 
     [Test]
@@ -151,12 +151,12 @@ public class PlayerTests
     {
         var player = PlayerBuilder.Active();
         var aliasId = player.AddAlias("Sho-time");
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         player.RemoveAlias(aliasId);
 
         Assert.That(player.Aliases, Has.None.Matches<PlayerAlias>(a => a.Id == aliasId));
-        Assert.That(player.PullDomainEvents(), Has.Some.InstanceOf<PlayerAliasRemoved>());
+        Assert.That(player.DomainEvents, Has.Some.InstanceOf<PlayerAliasRemoved>());
     }
 
     [Test]
@@ -173,11 +173,11 @@ public class PlayerTests
     {
         var player = PlayerBuilder.Active();
         player.AssignExternalId(new PlayerExternalId(PlayerExternalIdSource.MlbStatsApi, "123"));
-        player.PullDomainEvents();
+        player.ClearDomainEvents();
 
         player.RemoveExternalId(PlayerExternalIdSource.MlbStatsApi);
 
         Assert.That(player.ExternalIds, Is.Empty);
-        Assert.That(player.PullDomainEvents(), Has.Some.InstanceOf<PlayerExternalIdRemoved>());
+        Assert.That(player.DomainEvents, Has.Some.InstanceOf<PlayerExternalIdRemoved>());
     }
 }

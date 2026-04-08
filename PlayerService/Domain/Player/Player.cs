@@ -150,7 +150,7 @@ public class Player : AggregateRoot<PlayerId>
         IEnumerable<PlayerStatusPeriod> statusHistory,
         IEnumerable<PlayerExternalId> externalIds)
     {
-        return new Player(
+        var player = new Player(
             id,
             name,
             dateOfBirth,
@@ -162,6 +162,8 @@ public class Player : AggregateRoot<PlayerId>
             aliases,
             statusHistory,
             externalIds);
+        player.ClearDomainEvents();
+        return player;
     }
 
     #endregion
