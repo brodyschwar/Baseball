@@ -192,6 +192,32 @@ Per the cross-service note on identity resolution above, every aggregate that ha
 
 Composite-ID aggregates (`Season`, `TeamSeason`) do not need external-ID lookup tables — they are looked up by their natural composite key.
 
+### Temporal Identity Period Pattern
+
+Several aggregates in this repo hold attributes that are stable within a stretch of time but can change at a discrete point — team names, league structure, stadium operational status. The canonical pattern for modeling this is **temporal identity periods**: a child-entity collection of half-open intervals `[EffectiveFrom, EffectiveTo)` where exactly one period is open (`EffectiveTo == null`).
+
+**When to use it:** any aggregate attribute that downstream consumers need to query at a historical date ("what was this team called in 1994?"). If an attribute only ever changes via a correction (a data-entry fix), use a simple mutable property instead. The period pattern is for attributes with a true time dimension — the old value was correct then, and the new value is correct now.
+
+**Invariants (enforced by the aggregate, not the caller):**
+- Non-empty: at least one period exists after creation.
+- Exactly one open period (`EffectiveTo == null`) at all times.
+- Contiguous: adjacent periods share an exact boundary (`period[i].EffectiveTo == period[i+1].EffectiveFrom`). No gaps.
+- Non-overlapping and ordered by `EffectiveFrom`.
+- `AddPeriod.effectiveFrom >= currentPeriod.EffectiveFrom` always.
+
+**Future-dated changes:** services may choose to allow `effectiveFrom > today` when the domain warrants it (e.g., Team Service allows pre-announcing a rebrand). Services that model reactive facts (e.g., Player status — a player cannot be declared Retired before it happens) should block future dates. Document the choice in the service CLAUDE.md.
+
+**Read contract:** consumers always use a date-anchored query (`GetXOn(id, date)`) rather than assuming the open period equals the current calendar identity. The open period is the *terminal* identity (it will remain in effect until explicitly closed), but if future-dated changes are allowed it may not yet be in effect.
+
+**Persistence:** `(entity_id, effective_from)` index for range scans; `(entity_id) WHERE effective_to IS NULL` partial index for the common "current" lookup.
+
+**Services using this pattern:**
+- `TeamService` → `TeamIdentityPeriod` (city, nickname, abbreviation)
+- `LeagueService` → conference/division activation periods
+- `PlayerService` → `PlayerStatusPeriod` (a simpler variant — status only, no future-dating)
+
+---
+
 ### Pre-production posture
 
 Like `FinancialReferences`, this repo is greenfield with no live consumers. **Breaking changes are cheap.** Prefer the correct domain model over backward compatibility. Rename fields, restructure aggregates, change proto contracts, drop and recreate tables — all acceptable while we are still shaping the foundations.
@@ -234,3 +260,317 @@ Shared Kafka messaging infrastructure consumed by all reference-data services:
 - `KafkaEnvelope<T>` — wire envelope carrying `EventId`, `EventType`, `OccurredAt`, `SchemaVersion`, and `Payload`.
 
 Services in this repo reference the `Baseball.SharedKernel.Messaging` package (also a GitHub Package). Do not reimplement publisher/consumer logic inline — extend or configure the shared workers instead.
+
+---
+
+## Development Roadmap
+
+This section tracks what to build next and why. Update it as phases complete.
+
+### Phase 1 — Complete reference services (current phase)
+
+Player Service is done. The remaining four reference services have two waves based on inter-service dependencies.
+
+#### Wave 1A — Build in any order (no inter-service dependencies)
+
+These three services are structurally independent: they own entities that carry no foreign keys to sibling services.
+
+---
+
+##### League Service
+
+**Status:** Unbuilt.
+
+**Domain model:**
+
+```
+League (AggregateRoot<LeagueId>)
+├── Name              (string)
+├── Abbreviation      (string, e.g. "MLB", "NPB", "KBO")
+├── ExternalIds       (collection of LeagueExternalId value objects)
+└── Conferences       (collection of Conference child entities)
+    └── Conference (Entity<ConferenceId>)
+        ├── Name
+        └── Divisions (collection of Division child entities)
+            └── Division (Entity<DivisionId>)
+                └── Name
+```
+
+Leagues, conferences, and divisions are **versioned/historical** — the structure in effect for a given season matters for backtesting. Model this with an `EffectiveFrom` / `EffectiveTo` range on the conference and division nodes (same temporal pattern as `PlayerStatusPeriod`). This lets callers ask "what was the AL East structure in 1993?" and get the correct answer.
+
+**Commands:**
+
+| Command | Notes |
+|---|---|
+| `RegisterLeague` | Name, abbreviation. Raises `LeagueRegistered`. |
+| `AddConference` | `(leagueId, name, effectiveFrom)`. Raises `ConferenceAdded`. |
+| `AddDivision` | `(conferenceId, name, effectiveFrom)`. Invariant: conference must belong to same league. Raises `DivisionAdded`. |
+| `RenameLeague` | Raises `LeagueRenamed`. |
+| `RenameConference` | Raises `ConferenceRenamed`. |
+| `RenameDivision` | Raises `DivisionRenamed`. |
+| `DeactivateConference` | Sets `EffectiveTo`. Invariant: all child divisions must also be deactivated first (or deactivated in same operation). Raises `ConferenceDeactivated`. |
+| `DeactivateDivision` | Sets `EffectiveTo`. Raises `DivisionDeactivated`. |
+| `AssignLeagueExternalId` | `(source, value)`. Same conflict semantics as `PlayerExternalId`. |
+| `RemoveLeagueExternalId` | `(source)`. |
+
+**Queries:**
+
+| Query | Notes |
+|---|---|
+| `GetLeagueById(LeagueId)` | Full structure snapshot (all conferences + divisions with their ranges). |
+| `GetLeagueByExternalId(source, value)` | Identity resolution. |
+| `GetLeagueStructureOn(LeagueId, DateOnly)` | Returns only the conferences/divisions active on that date. Primary read path for Season Service. |
+| `GetAllLeagues` | Summary list (no nested structure). |
+| `GetDivisionById(DivisionId)` | Used by Season Service to validate division membership. |
+
+**Domain events (topic `ref.baseball.leagues`):**
+
+| Event | Discriminator |
+|---|---|
+| `LeagueRegistered` | `league.registered` |
+| `ConferenceAdded` | `league.conference-added` |
+| `DivisionAdded` | `league.division-added` |
+| `LeagueRenamed` | `league.renamed` |
+| `ConferenceRenamed` | `league.conference-renamed` |
+| `DivisionRenamed` | `league.division-renamed` |
+| `ConferenceDeactivated` | `league.conference-deactivated` |
+| `DivisionDeactivated` | `league.division-deactivated` |
+| `LeagueExternalIdAssigned` | `league.external-id-assigned` |
+| `LeagueExternalIdRemoved` | `league.external-id-removed` |
+
+**Design notes:**
+- `LeagueExternalIdSource` enum v1: `MlbStatsApi`, `Retrosheet`. Same extensibility pattern as `PlayerExternalIdSource`.
+- The aggregate nests conferences inside the league root (not separate aggregates) because structural queries always need the whole hierarchy and there is no meaningful edit concurrency between conferences within a league. If this grows to thousands of divisions (MiLB) reconsider.
+- `GetLeagueStructureOn` is the hot read path for the Season Service — optimize it with a partial index on `effective_to IS NULL` for the "current structure" common case.
+
+---
+
+##### Team Service
+
+**Status:** Domain design complete. Ready to scaffold. See **`TeamService/CLAUDE.md`** for the full spec.
+
+**Key design decision:** Team identity attributes (city, nickname, abbreviation) live in a `TeamIdentityPeriod` child-entity collection — not directly on the aggregate root — using the **Temporal Identity Period Pattern** (see Architecture Patterns above). This enables the canonical historical query: "what was `TeamId=X` called on date Y?" with a stable GUID across relocations and rebrands (Expos → Nationals, Pilots → Brewers, etc.).
+
+**Primary read contract for downstream services:**
+- `GetTeamIdentityOn(TeamId, DateOnly)` — returns the period-correct name/abbreviation for any historical date.
+- Deterministic identity resolution: `GetTeamByExternalId(source, value)`.
+- Fuzzy resolution: `ResolveTeamByName(name, asOfDate?, limit)` via `pg_trgm`.
+
+**Domain events topic:** `ref.baseball.teams`. Partition key: `TeamId`.
+
+---
+
+##### Stadium Service
+
+**Status:** Unbuilt.
+
+**Domain model:**
+
+```
+Stadium (AggregateRoot<StadiumId>)
+├── Name              (string)
+├── Location          (ValueObject: City, State/Region?, Country)
+├── OpenedOn          (DateOnly, required)
+├── ClosedOn          (DateOnly?, null = still active)
+├── Type              (StadiumType enum: OpenAir, FixedRoof, RetractableRoof)
+├── Orientation       (StadiumOrientation enum: N, NE, E, SE, S, SW, W, NW — home plate direction)
+├── PlayingSurface    (PlayingSurfaceType enum: NaturalGrass, ArtificialTurf, Hybrid)
+├── Elevation         (int, feet above sea level — park factor input)
+├── Capacity          (int?, nullable)
+├── Dimensions        (ValueObject: LeftField, LeftCenter?, Center, RightCenter?, RightField — feet)
+└── ExternalIds       (collection of StadiumExternalId value objects)
+```
+
+**Commands:**
+
+| Command | Notes |
+|---|---|
+| `RegisterStadium` | All fields. Raises `StadiumRegistered`. |
+| `UpdateStadiumAttributes` | Name, surface, capacity, dimensions. Raises `StadiumAttributesUpdated`. |
+| `CloseStadium` | Sets `ClosedOn`. Invariant: must be after `OpenedOn`. Raises `StadiumClosed`. |
+| `AssignStadiumExternalId` | `(source, value)`. Raises `StadiumExternalIdAssigned`. |
+| `RemoveStadiumExternalId` | `(source)`. Raises `StadiumExternalIdRemoved`. |
+
+**Queries:**
+
+| Query | Notes |
+|---|---|
+| `GetStadiumById(StadiumId)` | Canonical lookup. |
+| `GetStadiumsByIds(IEnumerable<StadiumId>)` | Batch for Season Service hydration. |
+| `GetStadiumByExternalId(source, value)` | Identity resolution. |
+| `WasStadiumActiveOn(StadiumId, DateOnly)` | Returns bool — used by Season Service when scheduling a game. |
+| `GetAllStadiums(includeClosedStadiums?)` | List. |
+
+**Domain events (topic `ref.baseball.stadiums`):**
+
+| Event | Discriminator |
+|---|---|
+| `StadiumRegistered` | `stadium.registered` |
+| `StadiumAttributesUpdated` | `stadium.attributes-updated` |
+| `StadiumClosed` | `stadium.closed` |
+| `StadiumExternalIdAssigned` | `stadium.external-id-assigned` |
+| `StadiumExternalIdRemoved` | `stadium.external-id-removed` |
+
+**Design notes:**
+- `Dimensions` is a value object with nullable `LeftCenter` and `RightCenter` — some older parks have no recorded intermediate dimensions.
+- `Elevation` is load-bearing for park-factor models: Coors Field at 5,280 ft vs. a sea-level park meaningfully changes expected run environment. Store as an integer feet value; the prediction layer does the physics.
+- `StadiumExternalIdSource` enum v1: `MlbStatsApi`, `Retrosheet`.
+
+---
+
+#### Wave 1B — Season Service (build after Wave 1A complete)
+
+The Season Service binds the other four services together into a season-level view. It references `LeagueId`, `TeamId`, `DivisionId`, and `StadiumId` as foreign references (stored as GUID columns; no FK joins across service boundaries). It validates their existence at command time by calling the relevant sibling service via gRPC.
+
+**Status:** Unbuilt.
+
+**Domain model:**
+
+```
+Season (AggregateRoot<SeasonId>)   — SeasonId is composite: (LeagueId, Year)
+├── LeagueId              (reference)
+├── Year                  (int)
+├── TeamSeasons           (collection of TeamSeason child entities)
+│   └── TeamSeason (Entity — no separate ID beyond SeasonId+TeamId)
+│       ├── TeamId        (reference)
+│       ├── DivisionId    (reference; must be a division within the league)
+│       └── ConferenceId  (reference; derived from DivisionId, stored for query convenience)
+└── ScheduledGames        (collection of ScheduledGame child entities)
+    └── ScheduledGame (Entity<ScheduledGameId>)
+        ├── HomeTeamId    (reference; must be a TeamSeason in this Season)
+        ├── AwayTeamId    (reference; must be a TeamSeason in this Season; ≠ HomeTeamId)
+        ├── StadiumId     (reference)
+        ├── ScheduledAt   (DateTimeOffset)
+        └── GameType      (GameType enum)
+```
+
+**`SeasonId` is composite** — `(LeagueId, Year)` uniquely identifies a season. No standalone GUID. Stored as a compound PK.
+
+**`GameType` enum:** `SpringTraining`, `RegularSeason`, `WildCard`, `DivisionSeries`, `ChampionshipSeries`, `WorldSeries`, `AllStar`.
+
+**Commands:**
+
+| Command | Notes |
+|---|---|
+| `CreateSeason` | `(leagueId, year)`. Validates league exists via LeagueService. Raises `SeasonCreated`. |
+| `AddTeamToSeason` | `(leagueId, year, teamId, divisionId)`. Validates team exists, division is active in this league on season's opening day. Raises `TeamAddedToSeason`. |
+| `RemoveTeamFromSeason` | `(leagueId, year, teamId)`. Invariant: no scheduled games for this team in the season. Raises `TeamRemovedFromSeason`. |
+| `ScheduleGame` | `(leagueId, year, homeTeamId, awayTeamId, stadiumId, scheduledAt, gameType)`. Both teams must be in this season's `TeamSeasons`. Stadium must have been active on `scheduledAt` date (call StadiumService `WasStadiumActiveOn`). Raises `GameScheduled`. |
+| `RescheduleGame` | `(scheduledGameId, newScheduledAt)`. Raises `GameRescheduled`. |
+| `CancelGame` | `(scheduledGameId)`. Raises `GameCancelled`. |
+
+**Queries:**
+
+| Query | Notes |
+|---|---|
+| `GetSeason(leagueId, year)` | Full season: team alignment + full schedule. |
+| `GetTeamSeason(teamId, leagueId, year)` | A single team's division assignment + their game slate. |
+| `GetScheduledGame(scheduledGameId)` | Single game lookup. |
+| `GetSeasonSchedule(leagueId, year, gameType?)` | All games in a season, optionally filtered by type. |
+| `GetTeamSchedule(teamId, leagueId, year, gameType?)` | A team's games (home + away). |
+| `GetGamesOnDate(leagueId, year, date)` | Games scheduled for a specific calendar date. |
+| `GetMostRecentSeason(leagueId)` | Latest year with at least one scheduled game. |
+
+**Domain events (topic `ref.baseball.seasons`):**
+
+| Event | Discriminator |
+|---|---|
+| `SeasonCreated` | `season.created` |
+| `TeamAddedToSeason` | `season.team-added` |
+| `TeamRemovedFromSeason` | `season.team-removed` |
+| `GameScheduled` | `season.game-scheduled` |
+| `GameRescheduled` | `season.game-rescheduled` |
+| `GameCancelled` | `season.game-cancelled` |
+
+**Design notes:**
+- Cross-service calls (validate league, team, stadium) happen in command handlers — call the gRPC service and return `Error.Validation` if the referenced entity doesn't exist or isn't active. Use generated gRPC clients from `Baseball.Contracts`.
+- `ScheduledGame` volume is high (MLB alone is ~2,430 regular season games/year plus pre/post season). The `scheduled_games` table needs indexes on `(home_team_id)`, `(away_team_id)`, `(stadium_id)`, and `(scheduled_at::date)` in addition to the aggregate's compound PK. Use EF configurations to declare these.
+- The `GameScheduled` event is the key integration event — downstream services (Game Data Service, Prediction Service) subscribe to it to know that a game slot exists before live data arrives.
+
+---
+
+### Phase 2 — Game Data Service
+
+**Prerequisite:** Phase 1 complete (needs `ScheduledGameId` from Season Service as a foreign key).
+
+This service is the **source of truth for what happened in a game** — box scores, line scores, play-by-play — both loaded historically in bulk and streamed in live.
+
+**Core design decisions (to be made during design phase):**
+
+1. **Immutability vs. mutability of play-by-play.** Historical ingestion can load a complete game atomically. Live ingestion arrives event-by-event. The domain model needs to handle both without a seam. Options: event-sourced `Game` aggregate (each play is a domain event), or a mutable aggregate with append-only `Plays` collection. Lean toward **event-sourced** because the prediction layer will want to replay game state at any point in time.
+
+2. **Game state machine.** A game transitions: `Scheduled → InProgress → Final` (plus `Postponed`, `Suspended`, `Cancelled`). The Game Data Service maintains this state; the Season Service's `ScheduledGame` only holds the schedule slot.
+
+3. **Denormalization.** Box-score-level stats (innings pitched, hits, RBIs, etc.) are derived from play-by-play but are expensive to recompute. Store both the raw play stream and the derived box score. The box score is a read-model projection updated as plays arrive.
+
+4. **Historical bulk ingestion API.** Needs a `LoadCompletedGame` command that accepts a full game payload (all plays + final box score) in one call, for backfilling from Retrosheet / MLB Stats API. This is in addition to the incremental live-streaming path.
+
+**Sketch of aggregate:**
+
+```
+Game (AggregateRoot<GameId>)
+├── ScheduledGameId   (reference to Season Service)
+├── Status            (GameStatus enum)
+├── Plays             (append-only collection of Play child entities)
+│   └── Play (Entity<PlayId>)
+│       ├── Inning, TopBottom, Outs (before play)
+│       ├── BatterId, PitcherId     (references to Player Service)
+│       ├── PlayType, PlayResult    (enums)
+│       └── OccurredAt
+└── BoxScore          (read-model projection, updated as plays arrive)
+```
+
+**Kafka integration:** Subscribes to `ref.baseball.seasons` (`season.game-scheduled`) to know when a new game slot exists. Publishes to `game.baseball.events` (topic TBD) as plays arrive — downstream prediction services subscribe.
+
+---
+
+### Phase 3 — Prediction Service
+
+**Prerequisite:** Phase 2 complete (needs historical game data as training input).
+
+A model-agnostic prediction layer. Key design requirements:
+
+- **Multiple models:** The service must support registering and running multiple prediction models (e.g., logistic regression baseline, XGBoost ensemble, neural net). Each model is versioned and independently deployable.
+- **Prediction targets:** Initially, game outcome (win/loss probability per team). Eventually, player-level predictions (ERA, batting average over next N games, etc.).
+- **Benchmarking:** Offline evaluation pipeline — given a date range, run model M against historical games where the outcome is known, compute accuracy/calibration metrics. Store benchmark runs and results for comparison.
+- **Model registry:** A `ModelRegistry` stores model metadata (name, version, hyperparameters, training date, feature set). Predictions reference the model version that produced them.
+- **Feature pipeline:** Models consume features derived from Game Data + reference services. The feature engineering layer reads from Kafka (or the Game Data read models directly) and materializes feature vectors per (game, team/player) into a feature store (timescaleDB or Redis — TBD).
+
+**Rough components:**
+```
+ModelRegistry           — CRUD for model versions and metadata
+FeaturePipeline         — subscribes to game events, materializes features
+PredictionEngine        — runs a model against a feature vector, stores result
+BenchmarkRunner         — offline evaluation against historical data
+PredictionStore         — read model: predictions by game/model/target
+```
+
+---
+
+### Phase 4 — Live Inference Service
+
+**Prerequisite:** Phase 3 (trained models), Phase 2 live streaming path.
+
+A thin real-time layer on top of Prediction Service:
+
+- Subscribes to `game.baseball.events` for live play-by-play.
+- On each play event, materializes updated features and calls the active model(s) via the Prediction Engine.
+- Stores the latest prediction per game (win probability updated after each half-inning or each pitch, depending on model latency).
+- Exposes a queryable gRPC endpoint: `GetLiveWinProbability(gameId)` → current win probability for each team.
+- Optionally publishes `prediction.updated` events downstream (for odds/betting consumers).
+
+**Key design constraint:** Latency budget is tight — live predictions need to arrive before the next pitch. Keep the hot path (feature materialization → inference → publish) under 500 ms p95. This likely means the feature pipeline is in-process or co-located, not a separate network hop.
+
+---
+
+### Implementation order summary
+
+```
+Phase 1A (parallel):  LeagueService  |  TeamService  |  StadiumService
+Phase 1B (sequential, after 1A): SeasonService
+Phase 2:  GameDataService
+Phase 3:  PredictionService
+Phase 4:  LiveInferenceService
+```
+
+Each service in Phase 1A follows exactly the same scaffold as `PlayerService`. Use it as the reference implementation.
