@@ -122,6 +122,65 @@ public class PlayerTests
     }
 
     [Test]
+    public void TestChangeStatus_WhenCurrentStatusIsDeceased_ReturnsValidationError()
+    {
+        var player = PlayerBuilder.Deceased();
+        player.ClearDomainEvents();
+
+        var result = player.ChangeStatus(PlayerStatus.Active, new DateOnly(1941, 6, 3));
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Player.InvalidStatusTransition"));
+        Assert.That(player.CurrentStatus, Is.EqualTo(PlayerStatus.Deceased));
+        Assert.That(player.DomainEvents, Is.Empty);
+    }
+
+    [TestCase(PlayerStatus.Active)]
+    [TestCase(PlayerStatus.Inactive)]
+    [TestCase(PlayerStatus.Retired)]
+    [TestCase(PlayerStatus.Deceased)]
+    public void TestChangeStatus_WhenCurrentStatusIsDeceased_BlocksAllTransitions(PlayerStatus target)
+    {
+        var player = PlayerBuilder.Deceased();
+
+        var result = player.ChangeStatus(target, new DateOnly(1941, 6, 3));
+
+        // All transitions away from Deceased are blocked — including the idempotent same-status case,
+        // because a deceased player has no valid future state.
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Player.InvalidStatusTransition"));
+    }
+
+    [Test]
+    public void TestChangeStatus_WhenEffectiveDateBeforeCurrentPeriodStart_ReturnsValidationError()
+    {
+        var player = PlayerBuilder.Retired();
+
+        var retiredFrom = player.StatusHistory.Last().EffectiveFrom;
+        var result = player.ChangeStatus(PlayerStatus.Active, retiredFrom.AddDays(-1));
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Player.StatusEffectiveBeforeCurrentPeriod"));
+    }
+
+    [Test]
+    public void TestWasActiveOn_WhenDateCoveredByNonActivePeriod_ReturnsFalse()
+    {
+        var player = PlayerService.Domain.Player.Player.Register(
+            new FullName("A", "B"),
+            new DateOnly(1990, 1, 1),
+            new BirthCity("C", "D"),
+            BattingHandedness.Left,
+            ThrowingHandedness.Right,
+            statusEffectiveFrom: new DateOnly(2010, 1, 1)).Value;
+        player.ChangeStatus(PlayerStatus.Inactive, new DateOnly(2020, 6, 1));
+
+        Assert.That(player.WasActiveOn(new DateOnly(2020, 6, 1)), Is.False);
+        Assert.That(player.WasActiveOn(new DateOnly(2025, 1, 1)), Is.False);
+        Assert.That(player.GetStatusOn(new DateOnly(2020, 6, 1)), Is.EqualTo(PlayerStatus.Inactive));
+    }
+
+    [Test]
     public void TestPromoteAliasToPrimary_WhenAliasExists_SwapsPrimaryButDoesNotRenamePlayer()
     {
         var player = PlayerBuilder.Active("Shohei", "Ohtani");

@@ -148,7 +148,7 @@ Most other services in this repo will hold a `PlayerId` and ask us for shape dat
 
 **Outbox topic:** `ref.baseball.players`. Partition key: `PlayerId`.
 
-**Known v1 limitation — `PlayerRegistered` payload omits the initial status period.** The event carries the player's identity and biographical attributes but not the `effectiveFrom` of the initial Active period. Consumers that need to project status history off events alone cannot reconstruct the initial period from `PlayerRegistered` and must additionally consume `PlayerStatusChanged` (or query the read side). Acceptable for v1; revisit if a downstream consumer needs event-only history.
+**Known v1 limitation — `PlayerRegistered` payload omits the initial status period.** The event carries the player's identity, biographical attributes, and `InitialExternalIds`, but not the `effectiveFrom` of the initial Active period. Consumers that need to project status history off events alone cannot reconstruct the initial period from `PlayerRegistered` and must additionally consume `PlayerStatusChanged` (or query the read side). Acceptable for v1; revisit if a downstream consumer needs event-only history.
 
 ---
 
@@ -178,7 +178,7 @@ Invariant violations throw `DomainException`. Expected failures (not found, conf
   - `player_aliases (player_id, normalized_value)` UNIQUE.
   - `player_aliases (normalized_value) USING GIN (gin_trgm_ops)` — fuzzy resolution.
   - `player_status_periods (player_id, effective_from)`.
-- **No EF migrations have been generated yet.** When scaffolding the first migration, ensure the GIN trigram index is emitted with `gin_trgm_ops` (EF will not infer it — likely requires a raw-SQL migration step) and that `pg_trgm` is created before the alias index.
+- **Initial migration `20260408160944_InitialSchema` has been generated and applied.** It creates all five tables (`players`, `player_aliases`, `player_external_ids`, `player_status_periods`, `outbox_messages`), all standard indexes, and the GIN trigram index via `migrationBuilder.Sql("CREATE INDEX ... USING GIN (normalized_value gin_trgm_ops)")`. The `pg_trgm` extension is activated through the EF model annotation (`HasPostgresExtension("pg_trgm")`) which appears at the top of the migration's `Up` method. Future migrations that touch the alias table must preserve this index.
 
 ---
 
@@ -209,7 +209,7 @@ As of this writing the service is largely scaffolded against the design above. Q
 - `Application/Queries/Player/FindPlayerByExternalId/` holds the cross-cutting query that's reused outside the gRPC layer.
 - The remaining read-side handlers (`GetPlayerById`, `GetPlayersByIds`, `GetPlayerByExternalId`, `GetPlayerStatusHistory`, `WasPlayerActiveOn`, `ResolvePlayerByName`) currently live under `Presentation/GRPC/Player/<UseCase>/` next to the gRPC service that consumes them. They are still `IQueryHandler<,>` implementations dispatched through the standard pipeline — only their physical location differs. **If a query ever needs a non-gRPC consumer, lift it to `Application/Queries/Player/` (mirroring `FindPlayerByExternalId`); do not duplicate it.**
 
-**Infrastructure (`Infrastructure/`)** — `PlayerDbContext`, persistence models + EF configurations, `PlayerRepository` (built on a generic `SynchronizedRepository` + `IPersistenceSynchronizer`), `UnitOfWork`, full outbox pipeline (see above), and the `FindPlayerByExternalId` query handler. **No `Migrations/` folder yet** — first migration is still TODO.
+**Infrastructure (`Infrastructure/`)** — `PlayerDbContext`, persistence models + EF configurations, `PlayerRepository` (built on a generic `SynchronizedRepository` + `IPersistenceSynchronizer`), `UnitOfWork`, full outbox pipeline (see above), `FindPlayerByExternalId` query handler, and `PlayerAliasFuzzyQuery` (raw-SQL `pg_trgm` search). **`Migrations/` folder exists** with the initial migration `20260408160944_InitialSchema`; database is ready to stand up.
 
 **Presentation (`Presentation/`)** — split into two gRPC services:
 - `PlayerCommandGrpcService` — eight command RPCs, each with its own FluentValidation `IValidator<TRequest>` in `Validators/`.
@@ -231,7 +231,7 @@ The DOB hint is currently a post-filter (year match) over the top-N rows, not a 
 
 | Question | Status |
 |---|---|
-| First EF migration — including raw SQL for `gin_trgm_ops` index | **Pending — blocker for first deploy.** |
+| First EF migration — including raw SQL for `gin_trgm_ops` index | **Done.** `20260408160944_InitialSchema` creates all tables, indexes, and the GIN trigram index via `migrationBuilder.Sql`. |
 | `ResolvePlayerByName` similarity threshold default | Pending — start with 0.4, tune from real data |
 | Native-script alias support (e.g. 大谷翔平) — does `pg_trgm` handle it well enough? | Pending — validate on real data, fall back to ICU/phonetic if not |
 | Lift query handlers out of `Presentation/` into `Application/Queries/` once a non-gRPC consumer appears | Deferred — currently only `FindPlayerByExternalId` lives in Application |

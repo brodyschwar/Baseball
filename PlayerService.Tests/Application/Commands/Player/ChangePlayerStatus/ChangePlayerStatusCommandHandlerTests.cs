@@ -23,10 +23,8 @@ public class ChangePlayerStatusCommandHandlerTests
     [Test]
     public async Task HandleAsync_ValidCommand_ShouldChangeStatusAndCommit()
     {
-        // Arrange
         var player = PlayerBuilder.Active();
         var command = ValidCommands.ChangePlayerStatus(player.Id);
-        // Ensure command effective date is after the initial status period (which starts at player creation)
         command = command with { EffectiveFrom = player.StatusHistory.First().EffectiveFrom.AddDays(1) };
 
         _repositoryMock
@@ -37,12 +35,54 @@ public class ChangePlayerStatusCommandHandlerTests
             .Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success);
 
-        // Act
         var result = await _handler.HandleAsync(command);
 
-        // Assert
         Assert.That(result.IsError, Is.False);
         Assert.That(player.CurrentStatus, Is.EqualTo(command.NewStatus));
         _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task TestHandleAsync_WhenPlayerNotFound_ReturnsNotFoundError()
+    {
+        _repositoryMock.Invocations.Clear();
+        _unitOfWorkMock.Invocations.Clear();
+
+        var playerId = PlayerId.New();
+        var command = ValidCommands.ChangePlayerStatus(playerId);
+        var notFound = Error.NotFound("Player.NotFound", "missing");
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(playerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(notFound);
+
+        var result = await _handler.HandleAsync(command);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError, Is.EqualTo(notFound));
+        _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task TestHandleAsync_WhenPlayerIsDeceased_ReturnsDomainErrorAndDoesNotCommit()
+    {
+        _repositoryMock.Invocations.Clear();
+        _unitOfWorkMock.Invocations.Clear();
+
+        var player = PlayerBuilder.Deceased();
+        var command = new ChangePlayerStatusCommand(
+            PlayerId: player.Id,
+            NewStatus: PlayerStatus.Active,
+            EffectiveFrom: new DateOnly(1941, 6, 3));
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(player.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<DomainPlayer>)player);
+
+        var result = await _handler.HandleAsync(command);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Player.InvalidStatusTransition"));
+        _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

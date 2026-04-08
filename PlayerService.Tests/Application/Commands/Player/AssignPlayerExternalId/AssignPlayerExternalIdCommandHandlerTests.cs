@@ -2,6 +2,7 @@ using ErrorOr;
 using Moq;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Commands.Player.AssignPlayerExternalId;
+using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
 using PlayerService.Tests.Builders;
 using DomainPlayer = PlayerService.Domain.Player.Player;
@@ -80,6 +81,31 @@ public class AssignPlayerExternalIdCommandHandlerTests
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError, Is.EqualTo(notFound));
+        _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task TestHandleAsync_WhenSamePlayerAlreadyHasSourceWithDifferentValue_ReturnsDomainConflictAndDoesNotCommit()
+    {
+        // Domain-level conflict: same player already has a value for this source.
+        // Distinct from the persistence-level unique violation (cross-player, same source+value).
+        var player = PlayerBuilder.Active();
+        player.AssignExternalId(new PlayerExternalId(PlayerExternalIdSource.MlbStatsApi, "existing-id"));
+        player.ClearDomainEvents();
+
+        var command = new AssignPlayerExternalIdCommand(
+            PlayerId: player.Id,
+            ExternalId: new PlayerExternalId(PlayerExternalIdSource.MlbStatsApi, "different-id"));
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(player.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<DomainPlayer>)player);
+
+        var result = await _handler.HandleAsync(command);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Type, Is.EqualTo(ErrorType.Conflict));
+        Assert.That(result.FirstError.Code, Is.EqualTo("Player.ExternalIdSourceTaken"));
         _unitOfWorkMock.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

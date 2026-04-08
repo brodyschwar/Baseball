@@ -372,6 +372,9 @@ public class Player : AggregateRoot<PlayerId>
     {
         var current = CurrentPeriod;
 
+        if (current.Status == PlayerStatus.Deceased)
+            return PlayerDomainErrors.InvalidStatusTransition(current.Status, newStatus);
+
         if (effectiveFrom < current.EffectiveFrom)
             return PlayerDomainErrors.StatusEffectiveBeforeCurrentPeriod;
 

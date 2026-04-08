@@ -28,7 +28,24 @@ public static class PlayerBuilder
             debutDate: new DateOnly(2001, 4, 2)).Value;
 
         player.ChangeStatus(PlayerStatus.Retired, new DateOnly(2019, 3, 21));
-        player.ClearDomainEvents(); // Clear events from creation/status change
+        player.ClearDomainEvents();
+        return player;
+    }
+
+    public static Player Deceased(string first = "Lou", string last = "Gehrig")
+    {
+        var player = PlayerService.Domain.Player.Player.Register(
+            new FullName(first, last),
+            new DateOnly(1903, 6, 19),
+            new BirthCity("New York", "USA", "NY"),
+            BattingHandedness.Left,
+            ThrowingHandedness.Left,
+            heightInches: 73,
+            debutDate: new DateOnly(1923, 6, 15),
+            statusEffectiveFrom: new DateOnly(1923, 6, 15)).Value;
+
+        player.ChangeStatus(PlayerStatus.Deceased, new DateOnly(1941, 6, 2));
+        player.ClearDomainEvents();
         return player;
     }
 }

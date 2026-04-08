@@ -38,6 +38,11 @@ public static class PlayerDomainErrors
             "Player.StatusEffectiveBeforeCurrentPeriod",
             "Status change effective date cannot be before the current status period began.");
 
+    public static Error InvalidStatusTransition(PlayerStatus from, PlayerStatus to) =>
+        Error.Validation(
+            "Player.InvalidStatusTransition",
+            $"Cannot transition from {from} to {to}. {from} is a terminal status.");
+
     // ── Conflict ──────────────────────────────────────────────────────────────
     public static Error ExternalIdSourceTaken(PlayerExternalIdSource source) =>
         Error.Conflict(
