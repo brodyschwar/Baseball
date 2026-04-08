@@ -269,7 +269,7 @@ This section tracks what to build next and why. Update it as phases complete.
 
 ### Phase 1 — Complete reference services (current phase)
 
-Player Service is done. The remaining four reference services have two waves based on inter-service dependencies.
+Player Service and Team Service are done. The remaining three reference services have two waves based on inter-service dependencies.
 
 #### Wave 1A — Build in any order (no inter-service dependencies)
 
@@ -347,7 +347,7 @@ Leagues, conferences, and divisions are **versioned/historical** — the structu
 
 ##### Team Service
 
-**Status:** Domain design complete. Ready to scaffold. See **`TeamService/CLAUDE.md`** for the full spec.
+**Status:** Complete. All four layers scaffolded, EF Core initial migration in place. See **`TeamService/CLAUDE.md`** for the full spec.
 
 **Key design decision:** Team identity attributes (city, nickname, abbreviation) live in a `TeamIdentityPeriod` child-entity collection — not directly on the aggregate root — using the **Temporal Identity Period Pattern** (see Architecture Patterns above). This enables the canonical historical query: "what was `TeamId=X` called on date Y?" with a stable GUID across relocations and rebrands (Expos → Nationals, Pilots → Brewers, etc.).
 

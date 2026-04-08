@@ -246,11 +246,12 @@ The partial index on `effective_to IS NULL` covers the common "current identity"
 
 ## Implementation Status
 
-**Unbuilt.** This document is the design spec for scaffolding.
+**Complete.** All four layers are scaffolded and the EF Core initial migration is in place.
 
-Use `PlayerService` as the reference implementation. The layer structure, DI pattern, outbox pipeline, and test layout are identical. The meaningful differences are:
+### What is built
 
-1. `IdentityHistory` replaces the scalar name fields — the builder must accept the founding period instead of a bare `name` parameter.
-2. `ChangeTeamIdentity` is more complex than `UpdatePlayerCoreAttributes` — it must handle the alias ledger preservation logic.
-3. No `StatusHistory` — team lifecycle (active/defunct) is not modeled here (Season Service governs which teams appear in which seasons).
-4. The `GetTeamIdentityOn` query needs to land in `Infrastructure/Persistence/Queries/` (like `FindPlayerByExternalId`), not `Presentation/`, because Season Service and Game Data Service will call it — it is cross-cutting, not gRPC-specific.
+- **Domain:** `Team` aggregate root with `IdentityHistory`, `Aliases`, and `ExternalIds` collections; `TeamIdentityPeriod`, `TeamAlias`, `TeamExternalId`, `TeamId`, `TeamAliasId`, `TeamIdentityPeriodId` value objects; all domain events with `OutboxEventTypeAttribute` discriminators; `IdentityChangeReason` and `TeamExternalIdSource` enums.
+- **Application:** Command handlers for all seven commands (`RegisterTeam`, `ChangeTeamIdentity`, `AssignTeamExternalId`, `RemoveTeamExternalId`, `AddTeamAlias`, `RemoveTeamAlias`, `PromoteTeamAliasToPrimary`); CQRS abstractions (`ICommand`, `IQuery`, `ICommandHandler`, `IQueryHandler`, `IRepository`, `IUnitOfWork`).
+- **Infrastructure:** `TeamDbContext` (implements `ITeamDbContext` + `ITeamDbQueryContext`); `TeamPersistenceModel`, `TeamIdentityPeriodPersistenceModel`, `TeamAliasPersistenceModel`, `TeamExternalIdPersistenceModel`; hand-written `TeamMapper` and `TeamRehydrator`; `TeamRepository`, `UnitOfWork`; outbox pipeline (`OutboxWriter`, `OutboxPoller`, `OutboxMessageDispatcher`, `OutboxPollingPublisher`); `FindTeamByExternalIdQueryHandler` and `TeamAliasFuzzyQuery` in `Infrastructure/Queries/`; `pg_trgm` extension and GIN index declared in the initial migration.
+- **Presentation:** `TeamCommandGrpcService` and `TeamQueryGrpcService`; query handlers for all six queries (`GetTeamById`, `GetTeamsByIds`, `GetTeamByExternalId`, `GetTeamIdentityOn`, `ResolveTeamByName`, `GetAllTeams`); `ExceptionMappingInterceptor`; FluentValidation validators for every request; `TeamTranslator`, `TeamIdentityPeriodTranslator`, `TeamAliasTranslator`.
+- **EF Core migration:** `20260408223313_InitialSchema` — creates `teams`, `team_identity_periods`, `team_aliases`, `team_external_ids`, `outbox_messages` tables with all indexes documented above, including the `pg_trgm` GIN index via raw SQL.
