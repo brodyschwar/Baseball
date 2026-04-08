@@ -206,3 +206,31 @@ Like `FinancialReferences`, this repo is greenfield with no live consumers. **Br
   - **Exceptions: composite IDs.** Some objects are naturally identified by a composite of other IDs rather than a standalone GUID. For example, a `Season` may be identified by `(LeagueId, Year)` (exact shape TBD), and a `TeamSeason` is identified by `(TeamId, SeasonId)`. These do not get their own GUID and do not need external-ID lookup tables — they are derived from the IDs of their components.
 - **Historical correctness** matters across all services. Predictions and bets are evaluated against the state of the world *at the time of the game*, not today. League structure, team alignments, and stadium operational status all need to be queryable by date or season.
 - **Scope discipline:** these services own *reference* data only. Live game results, box scores, play-by-play, rosters, and odds are explicitly out of scope and belong to separate services to be designed later.
+
+---
+
+## Related Repositories
+
+When working in this repo you will frequently need context from two companion repositories. Read their CLAUDE.md files before making changes that touch contracts or messaging infrastructure.
+
+### `Baseball.Contracts` — `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/`
+
+**CLAUDE.md:** `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/CLAUDE.md`
+
+Single source of truth for all cross-service contracts:
+- **gRPC `.proto` files** for every service's RPCs (`player/v1/player_service.proto`, etc.).
+- **C# event records** and `OutboxEventType` string constants for every domain event published to Kafka.
+- Published as **GitHub Packages** (NuGet + raw protos). Services in this repo consume them as versioned `PackageReference` entries — never copy-paste contract definitions here.
+
+When a service needs a new RPC or event shape, the change goes to `Baseball.Contracts` first, a new package version is published, then the consuming service bumps its reference. The `OutboxEventTypeAttribute` discriminators on domain events in this repo **must** match the string constants in the corresponding `Baseball.Contracts.<Service>.Events` package.
+
+### `Baseball.SharedKernel` — `/Users/brodyschwartz/RiderProjects/Baseball.SharedKernel/`
+
+**Messaging.Tests CLAUDE.md:** `/Users/brodyschwartz/RiderProjects/Baseball.SharedKernel/Messaging.Tests/CLAUDE.md`
+
+Shared Kafka messaging infrastructure consumed by all reference-data services:
+- `KafkaEventPublisher` — serializes `KafkaEnvelope<T>` payloads and produces to Confluent Kafka.
+- `KafkaConsumerWorker<T>` (`BackgroundService`) — consume loop with 3-attempt retry + backoff, DLQ routing on terminal failure, and per-message DI scope management.
+- `KafkaEnvelope<T>` — wire envelope carrying `EventId`, `EventType`, `OccurredAt`, `SchemaVersion`, and `Payload`.
+
+Services in this repo reference the `Baseball.SharedKernel.Messaging` package (also a GitHub Package). Do not reimplement publisher/consumer logic inline — extend or configure the shared workers instead.
