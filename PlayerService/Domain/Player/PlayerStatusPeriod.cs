@@ -11,7 +11,7 @@ namespace PlayerService.Domain.Player;
 /// </summary>
 public class PlayerStatusPeriod : Entity<PlayerStatusPeriodId>
 {
-    internal PlayerStatusPeriod(
+    public PlayerStatusPeriod(
         PlayerStatusPeriodId id,
         PlayerStatus status,
         DateOnly effectiveFrom,
@@ -35,7 +35,7 @@ public class PlayerStatusPeriod : Entity<PlayerStatusPeriodId>
     public bool Contains(DateOnly date) =>
         date >= EffectiveFrom && (EffectiveTo is null || date < EffectiveTo);
 
-    internal void Close(DateOnly effectiveTo)
+    public void Close(DateOnly effectiveTo)
     {
         if (effectiveTo < EffectiveFrom)
             throw new DomainException("Cannot close a status period before it began.");

@@ -12,7 +12,7 @@ public class PlayerAlias : Entity<PlayerAliasId>
 {
     public const int MaxLength = 256;
 
-    internal PlayerAlias(
+    public PlayerAlias(
         PlayerAliasId id,
         string value,
         string? source,
@@ -48,8 +48,8 @@ public class PlayerAlias : Entity<PlayerAliasId>
     /// </summary>
     public bool IsPrimary { get; private set; }
 
-    internal void Demote() => IsPrimary = false;
-    internal void Promote() => IsPrimary = true;
+    public void Demote() => IsPrimary = false;
+    public void Promote() => IsPrimary = true;
 
     internal void RewriteValue(string newValue)
     {

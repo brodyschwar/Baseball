@@ -26,7 +26,7 @@ public class Player : AggregateRoot<PlayerId>
     #region Constructors
 
     /// <summary>Rehydration constructor — used by Infrastructure rehydrators only.</summary>
-    internal Player(
+    public Player(
         PlayerId id,
         FullName name,
         DateOnly dateOfBirth,
