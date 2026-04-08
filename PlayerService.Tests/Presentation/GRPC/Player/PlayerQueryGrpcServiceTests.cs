@@ -7,6 +7,7 @@ using NUnit.Framework;
 using PlayerService.Application.Abstractions.Messaging;
 using PlayerService.Presentation.GRPC.Player;
 using PlayerService.Presentation.GRPC.Player.GetPlayerById;
+using PV = PlayerService.Presentation.GRPC.Player.Validators;
 
 namespace PlayerService.Tests.Presentation.GRPC.Player;
 
@@ -14,18 +15,21 @@ namespace PlayerService.Tests.Presentation.GRPC.Player;
 public class PlayerQueryGrpcServiceTests
 {
     private Mock<IServiceProvider> _serviceProviderMock;
-    private Mock<IValidator<ResolvePlayerByNameRequest>> _resolveValidatorMock;
     private PlayerQueryGrpcService _sut;
 
     [SetUp]
     public void SetUp()
     {
         _serviceProviderMock = new Mock<IServiceProvider>();
-        _resolveValidatorMock = new Mock<IValidator<ResolvePlayerByNameRequest>>();
 
         _sut = new PlayerQueryGrpcService(
             _serviceProviderMock.Object,
-            _resolveValidatorMock.Object);
+            new PV.ResolvePlayerByNameRequestValidator(),
+            new PV.GetPlayerByIdRequestValidator(),
+            new PV.GetPlayersByIdsRequestValidator(),
+            new PV.GetPlayerByExternalIdRequestValidator(),
+            new PV.GetPlayerStatusHistoryRequestValidator(),
+            new PV.WasPlayerActiveOnRequestValidator());
     }
 
     [Test]

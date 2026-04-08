@@ -59,34 +59,25 @@ public sealed class OutboxPollingPublisher(
         var poller     = scope.ServiceProvider.GetRequiredService<IOutboxPoller>();
         var dispatcher = scope.ServiceProvider.GetRequiredService<IOutboxMessageDispatcher>();
 
-        var messages = await poller.FetchPendingAsync(_options.Value.BatchSize, ct);
-
-        if (messages.Count == 0)
+        await poller.ProcessBatchAsync(_options.Value.BatchSize, async (message, innerCt) =>
         {
-            _logger.LogDebug("No pending outbox messages found");
-            return;
-        }
-
-        _logger.LogDebug("Processing {Count} pending outbox message(s)", messages.Count);
-
-        foreach (var message in messages)
-        {
-            ct.ThrowIfCancellationRequested();
-
-            var dispatched = await dispatcher.DispatchAsync(message, ct);
+            var dispatched = await dispatcher.DispatchAsync(message, innerCt);
 
             if (dispatched.IsError)
             {
+                // Transient failure: poller leaves processed_at null so the row is retried
+                // on the next cycle. Permanent failures (e.g. unroutable event types) are
+                // dead-lettered inside the dispatcher and return success — they will not
+                // reach this branch.
                 _logger.LogError(
-                    "Issue routing message with event type '{EventType}' (messageId={MessageId}). " +
-                    "The message will not be retried.",
+                    "Failed to dispatch outbox message {MessageId} (eventType={EventType}); " +
+                    "leaving unprocessed for retry. Errors: {Errors}",
+                    message.Id,
                     message.EventType,
-                    message.Id);
-
-                // Mark it processed so it does not block the queue forever.
+                    string.Join("; ", dispatched.Errors.Select(e => $"{e.Code}: {e.Description}")));
             }
 
-            await poller.MarkProcessedAsync(message.Id, ct);
-        }
+            return dispatched;
+        }, ct);
     }
 }

@@ -17,11 +17,12 @@ public class AddPlayerAliasCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var aliasId = loadResult.Value.AddAlias(command.Value, command.Source);
+        var addResult = loadResult.Value.AddAlias(command.Value, command.Source);
+        if (addResult.IsError) return addResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError) return commitResult.Errors;
 
-        return aliasId;
+        return addResult.Value;
     }
 }

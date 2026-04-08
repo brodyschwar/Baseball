@@ -34,7 +34,15 @@ public class GetPlayerByExternalIdQueryHandler(
             .Include(p => p.Aliases)
             .Include(p => p.StatusPeriods)
             .Include(p => p.ExternalIds)
-            .FirstAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // The external-id row pointed at a player that no longer exists. This shouldn't
+        // happen under normal operation (the FK enforces it) but if it does we surface a
+        // typed NotFound instead of letting FirstAsync throw and produce a 500.
+        if (model is null)
+            return Error.NotFound(
+                "Player.NotFound",
+                $"External id ({query.Source}, {query.Value}) is registered but the player record is missing.");
 
         return new GetPlayerByExternalIdResponse { Player = _translator.Translate(model) };
     }

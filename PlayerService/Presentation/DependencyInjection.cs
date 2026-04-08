@@ -60,6 +60,11 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<PromotePlayerAliasToPrimaryRequest>,   PromotePlayerAliasToPrimaryRequestValidator>();
         services.AddSingleton<IValidator<ChangePlayerStatusRequest>,            ChangePlayerStatusRequestValidator>();
         services.AddSingleton<IValidator<ResolvePlayerByNameRequest>,           ResolvePlayerByNameRequestValidator>();
+        services.AddSingleton<IValidator<GetPlayerByIdRequest>,                 GetPlayerByIdRequestValidator>();
+        services.AddSingleton<IValidator<GetPlayersByIdsRequest>,               GetPlayersByIdsRequestValidator>();
+        services.AddSingleton<IValidator<GetPlayerByExternalIdRequest>,         GetPlayerByExternalIdRequestValidator>();
+        services.AddSingleton<IValidator<GetPlayerStatusHistoryRequest>,        GetPlayerStatusHistoryRequestValidator>();
+        services.AddSingleton<IValidator<WasPlayerActiveOnRequest>,             WasPlayerActiveOnRequestValidator>();
     }
 
     private static void RegisterQueryHandlers(IServiceCollection services)

@@ -2,7 +2,6 @@ using ErrorOr;
 using PlayerService.Application.Abstractions.Messaging;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Player;
-using PlayerService.Application.Queries.Player.FindPlayerByExternalId;
 using PlayerService.Domain.ValueObjects;
 using DomainPlayer = PlayerService.Domain.Player.Player;
 
@@ -10,25 +9,22 @@ namespace PlayerService.Application.Commands.Player.RegisterPlayer;
 
 public class RegisterPlayerCommandHandler(
     IRepository<DomainPlayer, PlayerId> _repository,
-    IQueryHandler<FindPlayerByExternalIdQuery, FindPlayerByExternalIdResult> _findByExternalId,
     IUnitOfWork _unitOfWork)
     : ICommandHandler<RegisterPlayerCommand, PlayerId>
 {
+    /// <summary>
+    /// SQLSTATE-23505 surfaces from <see cref="IUnitOfWork.CommitAsync"/> as a typed
+    /// conflict — see <c>UnitOfWork.UniqueViolationCode</c>. We rely on the
+    /// <c>ux_player_external_ids_source_value</c> unique index to atomically reject
+    /// duplicate <c>(source, value)</c> assignments instead of doing a non-transactional
+    /// pre-check (which races under concurrent registrations).
+    /// </summary>
+    private const string UniqueViolationCode = "Persistence.UniqueViolation";
+
     public async Task<ErrorOr<PlayerId>> HandleAsync(
         RegisterPlayerCommand command, CancellationToken cancellationToken = default)
     {
-        // Cross-player uniqueness on (Source, Value) — checked before mutating state.
-        foreach (var externalId in command.InitialExternalIds)
-        {
-            var lookup = await _findByExternalId.HandleAsync(
-                new FindPlayerByExternalIdQuery(externalId.Source, externalId.Value),
-                cancellationToken);
-            if (lookup.IsError) return lookup.Errors;
-            if (lookup.Value.PlayerId is { } owner)
-                return PlayerErrors.ExternalIdConflict(externalId.Source, externalId.Value, owner);
-        }
-
-        var player = DomainPlayer.Register(
+        var registerResult = DomainPlayer.Register(
             command.Name,
             command.DateOfBirth,
             command.BirthCity,
@@ -38,12 +34,20 @@ public class RegisterPlayerCommandHandler(
             command.DebutDate,
             statusEffectiveFrom: null,
             externalIds: command.InitialExternalIds);
+        if (registerResult.IsError) return registerResult.Errors;
+        var player = registerResult.Value;
 
         var addResult = await _repository.AddAsync(player, cancellationToken);
         if (addResult.IsError) return addResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
-        if (commitResult.IsError) return commitResult.Errors;
+        if (commitResult.IsError)
+        {
+            if (commitResult.Errors.Any(e => e.Code == UniqueViolationCode))
+                return PlayerErrors.ExternalIdConflict(command.InitialExternalIds);
+
+            return commitResult.Errors;
+        }
 
         return player.Id;
     }

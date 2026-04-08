@@ -1,10 +1,17 @@
+using ErrorOr;
+
 namespace PlayerService.Infrastructure.Abstractions.Outbox;
 
 /// <summary>
-/// Reads pending outbox rows and marks them processed after dispatch.
+/// Claims a batch of pending outbox rows under a row-level lock and dispatches each
+/// one through the supplied callback. The claim, the dispatch, and the
+/// <c>processed_at</c> stamp all happen inside the same transaction so concurrent
+/// pollers (multi-replica deployments) cannot fetch the same row twice.
 /// </summary>
 public interface IOutboxPoller
 {
-    Task<IReadOnlyList<OutboxMessage>> FetchPendingAsync(int batchSize, CancellationToken ct = default);
-    Task MarkProcessedAsync(Guid messageId, CancellationToken ct = default);
+    Task ProcessBatchAsync(
+        int batchSize,
+        Func<OutboxMessage, CancellationToken, Task<ErrorOr<Success>>> dispatchAsync,
+        CancellationToken ct = default);
 }

@@ -1,3 +1,4 @@
+using ErrorOr;
 using PlayerService.Domain.Enums;
 using PlayerService.Domain.Events;
 using PlayerService.Domain.ValueObjects;
@@ -8,10 +9,10 @@ namespace PlayerService.Domain.Player;
 /// Aggregate root for a baseball player. Owns identity (canonical id, external ids,
 /// aliases), career-stable biographical attributes, and a temporal status history.
 ///
-/// Constructing a <see cref="Player"/> via <see cref="Register"/> raises
-/// <see cref="PlayerRegistered"/>. Rehydration from persistence must use the internal
-/// constructor and call <see cref="AggregateRoot{TId}.ClearDomainEvents"/> after
-/// reconstructing the aggregate.
+/// Mutating methods and the <see cref="Register"/> factory return
+/// <see cref="ErrorOr{T}"/> for expected failures (validation, conflict, not-found).
+/// Constructor invariant violations still throw <see cref="DomainException"/> — those
+/// are reachable only via a bug in the factory or the rehydrator, never user input.
 /// </summary>
 public class Player : AggregateRoot<PlayerId>
 {
@@ -25,8 +26,13 @@ public class Player : AggregateRoot<PlayerId>
 
     #region Constructors
 
-    /// <summary>Rehydration constructor — used by Infrastructure rehydrators only.</summary>
-    public Player(
+    /// <summary>
+    /// Rehydration constructor. Private so the only paths into a <see cref="Player"/>
+    /// instance are <see cref="Register"/> (new aggregates, raises events) and
+    /// <see cref="Rehydrate"/> (loaded from persistence, no events). Application and
+    /// Presentation code cannot construct an aggregate that bypasses the factories.
+    /// </summary>
+    private Player(
         PlayerId id,
         FullName name,
         DateOnly dateOfBirth,
@@ -63,8 +69,11 @@ public class Player : AggregateRoot<PlayerId>
     /// Registers a brand-new player. Validates required attributes, creates the
     /// initial <see cref="PlayerStatus.Active"/> status period, seeds the primary alias
     /// from <paramref name="name"/>, and raises <see cref="PlayerRegistered"/>.
+    ///
+    /// User-input validation that's also enforced by the gRPC validators is repeated
+    /// here as defense-in-depth and surfaces as <see cref="ErrorType.Validation"/>.
     /// </summary>
-    public static Player Register(
+    public static ErrorOr<Player> Register(
         FullName name,
         DateOnly dateOfBirth,
         BirthCity birthCity,
@@ -78,17 +87,17 @@ public class Player : AggregateRoot<PlayerId>
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         if (dateOfBirth >= today)
-            throw new DomainException("Player date of birth must be in the past.");
+            return PlayerDomainErrors.DateOfBirthInFuture;
 
         if (debutDate is { } debut && debut < dateOfBirth)
-            throw new DomainException("Player debut date cannot be before date of birth.");
+            return PlayerDomainErrors.DebutBeforeBirth;
 
         if (heightInches is { } h && (h <= 0 || h > 120))
-            throw new DomainException("Player height must be between 1 and 120 inches.");
+            return PlayerDomainErrors.HeightOutOfRange;
 
         var statusStart = statusEffectiveFrom ?? today;
         if (statusStart < dateOfBirth)
-            throw new DomainException("Player status cannot begin before date of birth.");
+            return PlayerDomainErrors.StatusBeforeBirth;
 
         var initialPeriod = new PlayerStatusPeriod(
             PlayerStatusPeriodId.New(),
@@ -189,9 +198,7 @@ public class Player : AggregateRoot<PlayerId>
     /// <summary>The status of the currently-open <see cref="PlayerStatusPeriod"/>.</summary>
     public PlayerStatus CurrentStatus => CurrentPeriod.Status;
 
-    private PlayerStatusPeriod CurrentPeriod =>
-        _statusHistory.SingleOrDefault(p => p.IsOpen)
-        ?? throw new DomainException("Player has no open status period — aggregate is in an invalid state.");
+    private PlayerStatusPeriod CurrentPeriod => _statusHistory.Single(p => p.IsOpen);
 
     #endregion
 
@@ -201,7 +208,7 @@ public class Player : AggregateRoot<PlayerId>
     /// Updates career-stable core attributes. Renaming the player rewrites the primary
     /// alias to match the new name. Pass <c>null</c> to leave a field unchanged.
     /// </summary>
-    public void UpdateCoreAttributes(
+    public ErrorOr<Success> UpdateCoreAttributes(
         FullName? newName = null,
         BirthCity? newBirthCity = null,
         int? newHeightInches = null,
@@ -229,7 +236,7 @@ public class Player : AggregateRoot<PlayerId>
         if (newHeightInches is { } h)
         {
             if (h <= 0 || h > 120)
-                throw new DomainException("Player height must be between 1 and 120 inches.");
+                return PlayerDomainErrors.HeightOutOfRange;
             if (h != HeightInches)
             {
                 HeightInches = h;
@@ -240,7 +247,7 @@ public class Player : AggregateRoot<PlayerId>
         if (newDebutDate is { } debut)
         {
             if (debut < DateOfBirth)
-                throw new DomainException("Player debut date cannot be before date of birth.");
+                return PlayerDomainErrors.DebutBeforeBirth;
             if (debut != DebutDate)
             {
                 DebutDate = debut;
@@ -263,41 +270,45 @@ public class Player : AggregateRoot<PlayerId>
         if (changed)
             Raise(new PlayerCoreAttributesUpdated(
                 Id, Name, HeightInches, DebutDate, BirthCity, DateTimeOffset.UtcNow));
+
+        return Result.Success;
     }
 
     /// <summary>
-    /// Assigns an external identifier from a known source. Conflicts with an existing
-    /// id from the same source on this player throw <see cref="DomainException"/>.
-    /// Cross-player uniqueness is enforced at the Application/Infrastructure boundary.
+    /// Assigns an external identifier from a known source. Idempotent against an exact
+    /// match. Returns a conflict error if a different value already exists for the same
+    /// source. Cross-player uniqueness is enforced at the Application/Infrastructure
+    /// boundary by the unique index.
     /// </summary>
-    public void AssignExternalId(PlayerExternalId externalId)
+    public ErrorOr<Success> AssignExternalId(PlayerExternalId externalId)
     {
         if (_externalIds.Any(e => e.Source == externalId.Source && e.Value == externalId.Value))
-            return; // idempotent
+            return Result.Success; // idempotent
 
         if (_externalIds.Any(e => e.Source == externalId.Source))
-            throw new DomainException(
-                $"Player already has an external id from source {externalId.Source}. Remove it before assigning a new one.");
+            return PlayerDomainErrors.ExternalIdSourceTaken(externalId.Source);
 
         _externalIds.Add(externalId);
         Raise(new PlayerExternalIdAssigned(Id, externalId.Source, externalId.Value, DateTimeOffset.UtcNow));
+        return Result.Success;
     }
 
     /// <summary>Removes the external id for the given source, if present. Idempotent.</summary>
-    public void RemoveExternalId(PlayerExternalIdSource source)
+    public ErrorOr<Success> RemoveExternalId(PlayerExternalIdSource source)
     {
         var existing = _externalIds.FirstOrDefault(e => e.Source == source);
-        if (existing is null) return;
+        if (existing is null) return Result.Success;
 
         _externalIds.Remove(existing);
         Raise(new PlayerExternalIdRemoved(Id, existing.Source, existing.Value, DateTimeOffset.UtcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// Adds a non-primary alias. Idempotent against the normalized form: re-adding an
-    /// existing alias is a no-op.
+    /// existing alias is a no-op and returns the existing alias id.
     /// </summary>
-    public PlayerAliasId AddAlias(string value, string? source = null)
+    public ErrorOr<PlayerAliasId> AddAlias(string value, string? source = null)
     {
         var alias = new PlayerAlias(PlayerAliasId.New(), value, source, isPrimary: false);
 
@@ -312,49 +323,51 @@ public class Player : AggregateRoot<PlayerId>
     }
 
     /// <summary>Removes an alias by id. The primary alias cannot be removed.</summary>
-    public void RemoveAlias(PlayerAliasId aliasId)
+    public ErrorOr<Success> RemoveAlias(PlayerAliasId aliasId)
     {
         var alias = _aliases.FirstOrDefault(a => a.Id.Equals(aliasId));
-        if (alias is null) return;
+        if (alias is null) return Result.Success;
 
         if (alias.IsPrimary)
-            throw new DomainException("Cannot remove the primary alias. Promote another alias first or rename the player.");
+            return PlayerDomainErrors.CannotRemovePrimaryAlias;
 
         _aliases.Remove(alias);
         Raise(new PlayerAliasRemoved(Id, aliasId, DateTimeOffset.UtcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// Promotes an existing alias to primary, demoting the current primary. Idempotent.
     /// </summary>
-    public void PromoteAliasToPrimary(PlayerAliasId aliasId)
+    public ErrorOr<Success> PromoteAliasToPrimary(PlayerAliasId aliasId)
     {
-        var alias = _aliases.FirstOrDefault(a => a.Id.Equals(aliasId))
-            ?? throw new DomainException($"Alias {aliasId.Value} does not exist on this player.");
+        var alias = _aliases.FirstOrDefault(a => a.Id.Equals(aliasId));
+        if (alias is null)
+            return PlayerDomainErrors.AliasNotFound(aliasId);
 
-        if (alias.IsPrimary) return;
+        if (alias.IsPrimary) return Result.Success;
 
         var demoted = _aliases.Single(a => a.IsPrimary);
         demoted.Demote();
 
         alias.Promote();
         Raise(new PlayerAliasPromoted(Id, aliasId, demoted.Id, DateTimeOffset.UtcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// Records a status transition. Closes the currently-open period at
     /// <paramref name="effectiveFrom"/> and opens a new period with the new status.
     /// </summary>
-    public void ChangeStatus(PlayerStatus newStatus, DateOnly effectiveFrom)
+    public ErrorOr<Success> ChangeStatus(PlayerStatus newStatus, DateOnly effectiveFrom)
     {
         var current = CurrentPeriod;
 
         if (effectiveFrom < current.EffectiveFrom)
-            throw new DomainException(
-                "Status change effective date cannot be before the current status period began.");
+            return PlayerDomainErrors.StatusEffectiveBeforeCurrentPeriod;
 
         if (newStatus == current.Status)
-            return; // idempotent — no transition
+            return Result.Success; // idempotent — no transition
 
         var previousStatus = current.Status;
         current.Close(effectiveFrom);
@@ -365,17 +378,24 @@ public class Player : AggregateRoot<PlayerId>
             effectiveTo: null));
 
         Raise(new PlayerStatusChanged(Id, previousStatus, newStatus, effectiveFrom, DateTimeOffset.UtcNow));
+        return Result.Success;
     }
 
     /// <summary>
-    /// Returns true if the player held <see cref="PlayerStatus.Active"/> on the given
-    /// date. Returns false if the date is outside any recorded period.
+    /// Returns the player's status on the given date, or <c>null</c> if the date is
+    /// outside any recorded period. Distinguishes "no recorded period" from "recorded
+    /// but not Active."
     /// </summary>
-    public bool WasActiveOn(DateOnly date)
-    {
-        var period = _statusHistory.FirstOrDefault(p => p.Contains(date));
-        return period is not null && period.Status == PlayerStatus.Active;
-    }
+    public PlayerStatus? GetStatusOn(DateOnly date) =>
+        _statusHistory.FirstOrDefault(p => p.Contains(date))?.Status;
+
+    /// <summary>
+    /// Returns true if the player held <see cref="PlayerStatus.Active"/> on the given
+    /// date. Returns false both for "no recorded period" and "recorded but not Active";
+    /// callers that need to distinguish should use <see cref="GetStatusOn"/>.
+    /// </summary>
+    public bool WasActiveOn(DateOnly date) =>
+        GetStatusOn(date) == PlayerStatus.Active;
 
     #endregion
 

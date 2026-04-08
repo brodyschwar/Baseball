@@ -24,7 +24,7 @@ public class PromotePlayerAliasToPrimaryCommandHandlerTests
     {
         // Arrange
         var player = PlayerBuilder.Active();
-        var aliasId = player.AddAlias("Secondary", "Source");
+        var aliasId = player.AddAlias("Secondary", "Source").Value;
         var command = new PromotePlayerAliasToPrimaryCommand(player.Id, aliasId);
 
         _repositoryMock

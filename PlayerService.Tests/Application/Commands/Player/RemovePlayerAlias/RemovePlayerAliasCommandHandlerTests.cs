@@ -24,7 +24,7 @@ public class RemovePlayerAliasCommandHandlerTests
     {
         // Arrange
         var player = PlayerBuilder.Active();
-        var aliasId = player.AddAlias("Another Alias", "Source");
+        var aliasId = player.AddAlias("Another Alias", "Source").Value;
         var command = new RemovePlayerAliasCommand(player.Id, aliasId);
 
         _repositoryMock

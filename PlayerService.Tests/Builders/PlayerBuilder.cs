@@ -14,7 +14,7 @@ public static class PlayerBuilder
             BattingHandedness.Left,
             ThrowingHandedness.Right,
             heightInches: 76,
-            debutDate: new DateOnly(2018, 3, 29));
+            debutDate: new DateOnly(2018, 3, 29)).Value;
 
     public static Player Retired(string first = "Ichiro", string last = "Suzuki")
     {
@@ -25,8 +25,8 @@ public static class PlayerBuilder
             BattingHandedness.Left,
             ThrowingHandedness.Right,
             heightInches: 71,
-            debutDate: new DateOnly(2001, 4, 2));
-        
+            debutDate: new DateOnly(2001, 4, 2)).Value;
+
         player.ChangeStatus(PlayerStatus.Retired, new DateOnly(2019, 3, 21));
         player.ClearDomainEvents(); // Clear events from creation/status change
         return player;

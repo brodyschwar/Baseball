@@ -17,7 +17,8 @@ public class ChangePlayerStatusCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        loadResult.Value.ChangeStatus(command.NewStatus, command.EffectiveFrom);
+        var changeResult = loadResult.Value.ChangeStatus(command.NewStatus, command.EffectiveFrom);
+        if (changeResult.IsError) return changeResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError) return commitResult.Errors;

@@ -16,7 +16,18 @@ public class RegisterPlayerRequestValidator : AbstractValidator<RegisterPlayerRe
         });
 
         RuleFor(r => r.DateOfBirth)
-            .Must(d => !d.IsUnset()).WithMessage("date_of_birth is required.");
+            .Must(d => !d.IsUnset()).WithMessage("date_of_birth is required.")
+            .Must(d => d.IsUnset() || d.ToDateOnly() < DateOnly.FromDateTime(DateTime.UtcNow))
+            .WithMessage("date_of_birth must be in the past.");
+
+        // debut_date, when set, must be on or after date_of_birth — defense-in-depth
+        // for the same rule the aggregate enforces.
+        RuleFor(r => r)
+            .Must(r => r.DebutDate.IsUnset()
+                       || r.DateOfBirth.IsUnset()
+                       || r.DebutDate.ToDateOnly() >= r.DateOfBirth.ToDateOnly())
+            .WithMessage("debut_date cannot be before date_of_birth.")
+            .WithName("debut_date");
 
         RuleFor(r => r.BirthCity).NotNull().WithMessage("birth_city is required.");
         When(r => r.BirthCity is not null, () =>

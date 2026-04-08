@@ -17,7 +17,8 @@ public class PromotePlayerAliasToPrimaryCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        loadResult.Value.PromoteAliasToPrimary(command.AliasId);
+        var promoteResult = loadResult.Value.PromoteAliasToPrimary(command.AliasId);
+        if (promoteResult.IsError) return promoteResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError) return commitResult.Errors;

@@ -17,7 +17,8 @@ public class RemovePlayerExternalIdCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        loadResult.Value.RemoveExternalId(command.Source);
+        var removeResult = loadResult.Value.RemoveExternalId(command.Source);
+        if (removeResult.IsError) return removeResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError) return commitResult.Errors;

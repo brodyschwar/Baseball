@@ -17,7 +17,8 @@ public class RemovePlayerAliasCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        loadResult.Value.RemoveAlias(command.AliasId);
+        var removeResult = loadResult.Value.RemoveAlias(command.AliasId);
+        if (removeResult.IsError) return removeResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError) return commitResult.Errors;

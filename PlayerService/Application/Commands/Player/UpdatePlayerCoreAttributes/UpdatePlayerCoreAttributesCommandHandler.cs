@@ -17,11 +17,12 @@ public class UpdatePlayerCoreAttributesCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.PlayerId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        loadResult.Value.UpdateCoreAttributes(
+        var updateResult = loadResult.Value.UpdateCoreAttributes(
             newName: command.Name,
             newBirthCity: command.BirthCity,
             newHeightInches: command.HeightInches,
             newDebutDate: command.DebutDate);
+        if (updateResult.IsError) return updateResult.Errors;
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         if (commitResult.IsError) return commitResult.Errors;
