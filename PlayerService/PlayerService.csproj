@@ -7,6 +7,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="PlayerService.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Baseball.Contracts.Player" Version="0.1.0" />
         <PackageReference Include="Baseball.Messaging" Version="0.1.0" />
         <PackageReference Include="ErrorOr" Version="2.0.1" />
