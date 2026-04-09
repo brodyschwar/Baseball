@@ -19,14 +19,14 @@ public class TeamQueryGrpcService(
     IValidator<GetTeamsByIdsRequest>        _getByIdsValidator,
     IValidator<GetTeamByExternalIdRequest>  _getByExternalIdValidator,
     IValidator<GetTeamIdentityOnRequest>    _getIdentityOnValidator,
-    IValidator<ResolveTeamByNameRequest>    _resolveValidator,
-    IValidator<GetAllTeamsRequest>          _getAllValidator)
+    IValidator<ResolveTeamByNameRequest>    _resolveValidator)
     : TeamQueryService.TeamQueryServiceBase
 {
     public override async Task<GetTeamByIdResponse> GetTeamById(
         GetTeamByIdRequest request, ServerCallContext context)
     {
-        _getByIdValidator.EnsureValid(request);
+        var validation = _getByIdValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
         var query = new GetTeamByIdQuery(Guid.Parse(request.TeamId));
         var result = await Handler<GetTeamByIdQuery, GetTeamByIdResponse>()
             .HandleAsync(query, context.CancellationToken);
@@ -38,7 +38,8 @@ public class TeamQueryGrpcService(
     public override async Task<GetTeamsByIdsResponse> GetTeamsByIds(
         GetTeamsByIdsRequest request, ServerCallContext context)
     {
-        _getByIdsValidator.EnsureValid(request);
+        var validation = _getByIdsValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
         var query = new GetTeamsByIdsQuery(request.TeamIds.Select(Guid.Parse).ToList());
         var result = await Handler<GetTeamsByIdsQuery, GetTeamsByIdsResponse>()
             .HandleAsync(query, context.CancellationToken);
@@ -50,7 +51,8 @@ public class TeamQueryGrpcService(
     public override async Task<GetTeamByExternalIdResponse> GetTeamByExternalId(
         GetTeamByExternalIdRequest request, ServerCallContext context)
     {
-        _getByExternalIdValidator.EnsureValid(request);
+        var validation = _getByExternalIdValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
         var query = new GetTeamByExternalIdQuery(request.Source.ToDomain(), request.Value);
         var result = await Handler<GetTeamByExternalIdQuery, GetTeamByExternalIdResponse>()
             .HandleAsync(query, context.CancellationToken);
@@ -62,7 +64,8 @@ public class TeamQueryGrpcService(
     public override async Task<GetTeamIdentityOnResponse> GetTeamIdentityOn(
         GetTeamIdentityOnRequest request, ServerCallContext context)
     {
-        _getIdentityOnValidator.EnsureValid(request);
+        var validation = _getIdentityOnValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
         var query = new GetTeamIdentityOnQuery(Guid.Parse(request.TeamId), request.Date.ToDateOnly());
         var result = await Handler<GetTeamIdentityOnQuery, GetTeamIdentityOnResponse>()
             .HandleAsync(query, context.CancellationToken);
@@ -74,7 +77,8 @@ public class TeamQueryGrpcService(
     public override async Task<ResolveTeamByNameResponse> ResolveTeamByName(
         ResolveTeamByNameRequest request, ServerCallContext context)
     {
-        _resolveValidator.EnsureValid(request);
+        var validation = _resolveValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         DateOnly? asOfDate = null;
         if (request.AsOfDate is { } d && !d.IsUnset())
@@ -91,8 +95,6 @@ public class TeamQueryGrpcService(
     public override async Task<GetAllTeamsResponse> GetAllTeams(
         GetAllTeamsRequest request, ServerCallContext context)
     {
-        _getAllValidator.EnsureValid(request);
-
         DateOnly? asOfDate = null;
         if (request.AsOfDate is { } d && !d.IsUnset())
             asOfDate = d.ToDateOnly();

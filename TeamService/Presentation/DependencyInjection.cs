@@ -63,7 +63,6 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<GetTeamByExternalIdRequest>,           GetTeamByExternalIdRequestValidator>();
         services.AddSingleton<IValidator<GetTeamIdentityOnRequest>,             GetTeamIdentityOnRequestValidator>();
         services.AddSingleton<IValidator<ResolveTeamByNameRequest>,             ResolveTeamByNameRequestValidator>();
-        services.AddSingleton<IValidator<GetAllTeamsRequest>,                   GetAllTeamsRequestValidator>();
     }
 
     private static void RegisterQueryHandlers(IServiceCollection services)

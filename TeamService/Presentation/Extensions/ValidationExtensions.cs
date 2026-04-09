@@ -1,17 +1,23 @@
+using ErrorOr;
 using FluentValidation;
-using Grpc.Core;
 
 namespace TeamService.Presentation.Extensions;
 
 public static class ValidationExtensions
 {
-    /// <summary>Validates the request and throws <see cref="RpcException"/> on failure.</summary>
-    public static void EnsureValid<T>(this IValidator<T> validator, T instance)
+    /// <summary>
+    /// Validates the request and returns <see cref="Result.Success"/> on success, or a list
+    /// of <see cref="Error.Validation"/> errors on failure. Callers use the returned
+    /// <see cref="ErrorOr{T}"/> with <c>ToRpcException()</c> — the same path used for
+    /// handler errors — so all error translation is in one place.
+    /// </summary>
+    public static ErrorOr<Success> ValidateRequest<T>(this IValidator<T> validator, T instance)
     {
         var result = validator.Validate(instance);
-        if (result.IsValid) return;
+        if (result.IsValid) return Result.Success;
 
-        var message = string.Join("; ", result.Errors.Select(e => e.ErrorMessage));
-        throw new RpcException(new Status(StatusCode.InvalidArgument, message));
+        return result.Errors
+            .Select(e => Error.Validation(e.PropertyName, e.ErrorMessage))
+            .ToList();
     }
 }

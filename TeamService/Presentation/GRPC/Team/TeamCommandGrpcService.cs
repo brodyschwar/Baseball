@@ -30,7 +30,8 @@ public class TeamCommandGrpcService(
     public override async Task<RegisterTeamResponse> RegisterTeam(
         RegisterTeamRequest request, ServerCallContext context)
     {
-        _registerValidator.EnsureValid(request);
+        var validation = _registerValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         var command = new RegisterTeamCommand(
             City:             string.IsNullOrEmpty(request.City) ? null : request.City,
@@ -51,7 +52,8 @@ public class TeamCommandGrpcService(
     public override async Task<ChangeTeamIdentityResponse> ChangeTeamIdentity(
         ChangeTeamIdentityRequest request, ServerCallContext context)
     {
-        _changeIdentityValidator.EnsureValid(request);
+        var validation = _changeIdentityValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         var command = new ChangeTeamIdentityCommand(
             TeamId:        ParseTeamId(request.TeamId),
@@ -71,7 +73,8 @@ public class TeamCommandGrpcService(
     public override async Task<AssignTeamExternalIdResponse> AssignTeamExternalId(
         AssignTeamExternalIdRequest request, ServerCallContext context)
     {
-        _assignExternalIdValidator.EnsureValid(request);
+        var validation = _assignExternalIdValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         var command = new AssignTeamExternalIdCommand(
             TeamId:     ParseTeamId(request.TeamId),
@@ -87,7 +90,8 @@ public class TeamCommandGrpcService(
     public override async Task<RemoveTeamExternalIdResponse> RemoveTeamExternalId(
         RemoveTeamExternalIdRequest request, ServerCallContext context)
     {
-        _removeExternalIdValidator.EnsureValid(request);
+        var validation = _removeExternalIdValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         var command = new RemoveTeamExternalIdCommand(
             TeamId: ParseTeamId(request.TeamId),
@@ -103,7 +107,8 @@ public class TeamCommandGrpcService(
     public override async Task<AddTeamAliasResponse> AddTeamAlias(
         AddTeamAliasRequest request, ServerCallContext context)
     {
-        _addAliasValidator.EnsureValid(request);
+        var validation = _addAliasValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         var command = new AddTeamAliasCommand(
             TeamId: ParseTeamId(request.TeamId),
@@ -120,7 +125,8 @@ public class TeamCommandGrpcService(
     public override async Task<RemoveTeamAliasResponse> RemoveTeamAlias(
         RemoveTeamAliasRequest request, ServerCallContext context)
     {
-        _removeAliasValidator.EnsureValid(request);
+        var validation = _removeAliasValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         var command = new RemoveTeamAliasCommand(
             TeamId:  ParseTeamId(request.TeamId),
@@ -136,7 +142,8 @@ public class TeamCommandGrpcService(
     public override async Task<PromoteTeamAliasToPrimaryResponse> PromoteTeamAliasToPrimary(
         PromoteTeamAliasToPrimaryRequest request, ServerCallContext context)
     {
-        _promoteAliasValidator.EnsureValid(request);
+        var validation = _promoteAliasValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
 
         var command = new PromoteTeamAliasToPrimaryCommand(
             TeamId:  ParseTeamId(request.TeamId),
