@@ -94,4 +94,12 @@ public static class LeagueDomainErrors
     public static Error ExternalIdSourceTaken(LeagueExternalIdSource source) =>
         Error.Conflict("League.ExternalIdSourceTaken",
             $"This league already has an external id from source {source}. Remove it before assigning a new one.");
+
+    public static Error AbbreviationConflict(string abbreviation) =>
+        Error.Conflict("League.AbbreviationConflict",
+            $"A league with abbreviation '{abbreviation}' already exists.");
+
+    public static Error ExternalIdConflict(LeagueExternalIdSource source, string value) =>
+        Error.Conflict("League.ExternalIdConflict",
+            $"External id '{value}' from source {source} is already assigned to another league.");
 }
