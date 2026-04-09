@@ -291,6 +291,15 @@ public class Team : AggregateRoot<TeamId>
     /// Adds a non-primary alias. Idempotent against the normalized form: re-adding an
     /// existing alias is a no-op and returns the existing alias id.
     /// </summary>
+    /// <remarks>
+    /// Idempotency contract: if an alias with the same normalized form already exists, this
+    /// method returns the existing <see cref="TeamAliasId"/> and raises no event. Callers
+    /// cannot distinguish "added" from "already existed" by return value alone — both paths
+    /// return the alias id. If downstream consumers rely on <c>TeamAliasAdded</c> events to
+    /// replicate alias state, a duplicate call will produce no event and the consumer will not
+    /// be notified. This is intentional: the alias ledger is the source of truth; callers
+    /// should read the alias collection rather than counting events.
+    /// </remarks>
     public ErrorOr<TeamAliasId> AddAlias(string value, string? source = null, TimeProvider? timeProvider = null)
     {
         var alias = new TeamAlias(TeamAliasId.New(), value, source, isPrimary: false);
