@@ -9,7 +9,7 @@ public static class StadiumBuilder
     public static Stadium Fenway() =>
         Stadium.Register(
             name: "Fenway Park",
-            location: new Location("Boston", "USA", "MA"),
+            location: Location.WithState("Boston", "MA", "USA"),
             openedOn: new DateOnly(1912, 4, 20),
             type: StadiumType.OpenAir,
             orientation: StadiumOrientation.NE,
@@ -21,7 +21,7 @@ public static class StadiumBuilder
     public static Stadium Coors() =>
         Stadium.Register(
             name: "Coors Field",
-            location: new Location("Denver", "USA", "CO"),
+            location: Location.WithState("Denver", "CO", "USA"),
             openedOn: new DateOnly(1995, 4, 26),
             type: StadiumType.OpenAir,
             orientation: StadiumOrientation.NE,
@@ -34,7 +34,7 @@ public static class StadiumBuilder
     {
         var stadium = Stadium.Register(
             name: "Candlestick Park",
-            location: new Location("San Francisco", "USA", "CA"),
+            location: Location.WithState("San Francisco", "CA", "USA"),
             openedOn: new DateOnly(1960, 4, 12),
             type: StadiumType.OpenAir,
             orientation: StadiumOrientation.NW,
@@ -50,7 +50,7 @@ public static class StadiumBuilder
     public static Stadium NoDimensions() =>
         Stadium.Register(
             name: "Historic Grounds",
-            location: new Location("Chicago", "USA", "IL"),
+            location: Location.WithState("Chicago", "IL", "USA"),
             openedOn: new DateOnly(1880, 5, 1),
             type: StadiumType.OpenAir,
             orientation: StadiumOrientation.S,

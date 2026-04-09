@@ -1,31 +1,27 @@
 namespace StadiumService.Domain.ValueObjects;
 
-/// <summary>
-/// Physical location of a stadium. Immutable after registration.
-/// <see cref="Country"/> is required because this service tracks stadiums across
-/// multiple leagues including NPB and KBO. <see cref="State"/> is optional to
-/// accommodate international venues where a state/province equivalent may not apply.
-/// </summary>
 public record Location
 {
-    public Location(string city, string country, string? state = null)
+    private Location(string city, string? state, string country)
     {
-        if (string.IsNullOrWhiteSpace(city))
-            throw new DomainException("Location city must not be empty.");
-        if (string.IsNullOrWhiteSpace(country))
-            throw new DomainException("Location country must not be empty.");
-
+        if (string.IsNullOrWhiteSpace(city))    throw new DomainException("Location city must not be empty.");
+        if (string.IsNullOrWhiteSpace(country)) throw new DomainException("Location country must not be empty.");
         City    = city.Trim();
         Country = country.Trim();
         State   = state?.Trim();
     }
 
-    /// <summary>City name, e.g. "Denver", "San Francisco", "Tokyo".</summary>
-    public string City { get; }
+    public static Location WithState(string city, string state, string country)
+    {
+        if (string.IsNullOrWhiteSpace(state))
+            throw new DomainException("Location state must not be empty when provided.");
+        return new Location(city, state, country);
+    }
 
-    /// <summary>State or province; null for international venues where not meaningful.</summary>
-    public string? State { get; }
+    public static Location WithoutState(string city, string country) =>
+        new Location(city, null, country);
 
-    /// <summary>Country, e.g. "USA", "Japan", "South Korea".</summary>
-    public string Country { get; }
+    public string  City    { get; }
+    public string? State   { get; }
+    public string  Country { get; }
 }

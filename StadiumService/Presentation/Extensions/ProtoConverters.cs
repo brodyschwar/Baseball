@@ -28,10 +28,9 @@ public static class ProtoConverters
 
     // ── Location ──────────────────────────────────────────────────────────────
     public static DomainVo.Location ToDomain(this Proto.Location proto) =>
-        new(
-            city:    proto.City,
-            country: proto.Country,
-            state:   string.IsNullOrEmpty(proto.State) ? null : proto.State);
+        string.IsNullOrEmpty(proto.State)
+            ? DomainVo.Location.WithoutState(proto.City, proto.Country)
+            : DomainVo.Location.WithState(proto.City, proto.State, proto.Country);
 
     public static Proto.Location ToProto(this DomainVo.Location loc) =>
         new()

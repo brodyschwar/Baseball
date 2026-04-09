@@ -36,7 +36,7 @@ public class RegisterStadiumCommandHandlerTests
         IReadOnlyList<StadiumExternalId>? externalIds = null) =>
         new(
             Name:              "Fenway Park",
-            Location:          new Location("Boston", "USA", "MA"),
+            Location:          Location.WithState("Boston", "MA", "USA"),
             OpenedOn:          new DateOnly(1912, 4, 20),
             Type:              StadiumType.OpenAir,
             Orientation:       StadiumOrientation.NE,
@@ -69,7 +69,7 @@ public class RegisterStadiumCommandHandlerTests
     {
         var command = new RegisterStadiumCommand(
             Name:              string.Empty,
-            Location:          new Location("Boston", "USA", "MA"),
+            Location:          Location.WithState("Boston", "MA", "USA"),
             OpenedOn:          new DateOnly(1912, 4, 20),
             Type:              StadiumType.OpenAir,
             Orientation:       StadiumOrientation.NE,
@@ -119,7 +119,7 @@ public class RegisterStadiumCommandHandlerTests
     {
         var command = new RegisterStadiumCommand(
             Name:              "X",
-            Location:          new Location("Boston", "USA", "MA"),
+            Location:          Location.WithState("Boston", "MA", "USA"),
             OpenedOn:          new DateOnly(1912, 4, 20),
             Type:              StadiumType.OpenAir,
             Orientation:       StadiumOrientation.NE,

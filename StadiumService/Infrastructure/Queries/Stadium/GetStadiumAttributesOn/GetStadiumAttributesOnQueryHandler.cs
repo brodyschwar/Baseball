@@ -51,7 +51,9 @@ public class GetStadiumAttributesOnQueryHandler(IStadiumDbQueryContext _db)
 
         return new StadiumAttributesResult(
             Name:           model.Name,
-            Location:       new Location(model.LocationCity, model.LocationCountry, model.LocationState),
+            Location:       model.LocationState is not null
+                                ? Location.WithState(model.LocationCity, model.LocationState, model.LocationCountry)
+                                : Location.WithoutState(model.LocationCity, model.LocationCountry),
             Type:           (StadiumType)model.Type,
             Orientation:    (StadiumOrientation)model.Orientation,
             PlayingSurface: (PlayingSurfaceType)model.PlayingSurface,

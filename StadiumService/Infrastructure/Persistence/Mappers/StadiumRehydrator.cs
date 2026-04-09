@@ -16,7 +16,9 @@ public sealed class StadiumRehydrator : IRehydrator<StadiumPersistenceModel, Dom
 {
     public ErrorOr<DomainStadium> Rehydrate(StadiumPersistenceModel model)
     {
-        var location = new Location(model.LocationCity, model.LocationCountry, model.LocationState);
+        var location = model.LocationState is not null
+            ? Location.WithState(model.LocationCity, model.LocationState, model.LocationCountry)
+            : Location.WithoutState(model.LocationCity, model.LocationCountry);
 
         // Throws DomainException if the required dimension columns are partially null
         // (data integrity error — should never happen with valid persistence).

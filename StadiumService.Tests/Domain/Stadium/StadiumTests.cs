@@ -18,7 +18,7 @@ public class StadiumTests
     {
         var result = Stadium.Register(
             "Fenway Park",
-            new Location("Boston", "USA", "MA"),
+            Location.WithState("Boston", "MA", "USA"),
             new DateOnly(1912, 4, 20),
             StadiumType.OpenAir,
             StadiumOrientation.NE,
@@ -41,7 +41,7 @@ public class StadiumTests
     {
         var result = Stadium.Register(
             "",
-            new Location("Boston", "USA"),
+            Location.WithoutState("Boston", "USA"),
             new DateOnly(1912, 4, 20),
             StadiumType.OpenAir,
             StadiumOrientation.N,
@@ -57,7 +57,7 @@ public class StadiumTests
     {
         var result = Stadium.Register(
             new string('A', 201),
-            new Location("City", "USA"),
+            Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
             StadiumType.OpenAir,
             StadiumOrientation.N,
@@ -74,7 +74,7 @@ public class StadiumTests
     {
         var result = Stadium.Register(
             "Test Park",
-            new Location("City", "USA"),
+            Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
             StadiumType.OpenAir,
             StadiumOrientation.N,
@@ -93,7 +93,7 @@ public class StadiumTests
     {
         var result = Stadium.Register(
             "Test Park",
-            new Location("City", "USA"),
+            Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
             StadiumType.OpenAir,
             StadiumOrientation.N,
@@ -108,7 +108,7 @@ public class StadiumTests
     {
         var result = Stadium.Register(
             "Test Park",
-            new Location("City", "USA"),
+            Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
             StadiumType.OpenAir,
             StadiumOrientation.N,
@@ -132,7 +132,7 @@ public class StadiumTests
         Assert.Throws<DomainException>(() =>
             Stadium.Register(
                 "Test Park",
-                new Location("City", "USA"),
+                Location.WithoutState("City", "USA"),
                 new DateOnly(2000, 1, 1),
                 StadiumType.OpenAir,
                 StadiumOrientation.N,
@@ -152,7 +152,7 @@ public class StadiumTests
 
         var result = Stadium.Register(
             "Fenway Park",
-            new Location("Boston", "USA"),
+            Location.WithoutState("Boston", "USA"),
             new DateOnly(1912, 4, 20),
             StadiumType.OpenAir,
             StadiumOrientation.NE,
@@ -515,7 +515,7 @@ public class StadiumTests
         var extId = new StadiumExternalId(StadiumExternalIdSource.MlbStatsApi, "31");
         var original = Stadium.Register(
             "Fenway Park",
-            new Location("Boston", "USA", "MA"),
+            Location.WithState("Boston", "MA", "USA"),
             new DateOnly(1912, 4, 20),
             StadiumType.OpenAir,
             StadiumOrientation.NE,
@@ -555,7 +555,7 @@ public class StadiumTests
 
         var result = Stadium.Register(
             "Test Park",
-            new Location("City", "USA"),
+            Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
             StadiumType.OpenAir,
             StadiumOrientation.N,

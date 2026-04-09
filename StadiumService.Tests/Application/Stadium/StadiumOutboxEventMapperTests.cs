@@ -13,7 +13,7 @@ public class StadiumOutboxEventMapperTests
 
     private static readonly StadiumId   SomeStadiumId   = StadiumId.New();
     private static readonly DateTimeOffset Now           = DateTimeOffset.UtcNow;
-    private static readonly Location      SomeLocation   = new("Boston", "USA", "MA");
+    private static readonly Location      SomeLocation   = Location.WithState("Boston", "MA", "USA");
     private static readonly FieldDimensions SomeDims     = new(310, 420, 302, 380, 380);
 
     [SetUp]

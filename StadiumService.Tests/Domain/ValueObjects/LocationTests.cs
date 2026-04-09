@@ -7,45 +7,51 @@ namespace StadiumServiceTests.Domain.ValueObjects;
 public class LocationTests
 {
     [Test]
-    public void TestConstructor_WhenRequiredFieldsProvided_Succeeds()
+    public void WithState_WhenRequiredFieldsProvided_Succeeds()
     {
-        var location = new Location("Denver", "USA", "CO");
+        var location = Location.WithState("Denver", "CO", "USA");
         Assert.That(location.City, Is.EqualTo("Denver"));
         Assert.That(location.Country, Is.EqualTo("USA"));
         Assert.That(location.State, Is.EqualTo("CO"));
     }
 
     [Test]
-    public void TestConstructor_WhenStateOmitted_StateIsNull()
+    public void WithoutState_StateIsNull()
     {
-        var location = new Location("Tokyo", "Japan");
+        var location = Location.WithoutState("Tokyo", "Japan");
         Assert.That(location.City, Is.EqualTo("Tokyo"));
         Assert.That(location.Country, Is.EqualTo("Japan"));
         Assert.That(location.State, Is.Null);
     }
 
     [Test]
-    public void TestConstructor_WhenCityIsEmpty_ThrowsDomainException()
+    public void WithoutState_WhenCityIsEmpty_ThrowsDomainException()
     {
-        Assert.Throws<DomainException>(() => new Location("", "USA"));
+        Assert.Throws<DomainException>(() => Location.WithoutState("", "USA"));
     }
 
     [Test]
-    public void TestConstructor_WhenCityIsWhitespace_ThrowsDomainException()
+    public void WithoutState_WhenCityIsWhitespace_ThrowsDomainException()
     {
-        Assert.Throws<DomainException>(() => new Location("   ", "USA"));
+        Assert.Throws<DomainException>(() => Location.WithoutState("   ", "USA"));
     }
 
     [Test]
-    public void TestConstructor_WhenCountryIsEmpty_ThrowsDomainException()
+    public void WithoutState_WhenCountryIsEmpty_ThrowsDomainException()
     {
-        Assert.Throws<DomainException>(() => new Location("Denver", ""));
+        Assert.Throws<DomainException>(() => Location.WithoutState("Denver", ""));
     }
 
     [Test]
-    public void TestConstructor_TrimsWhitespace()
+    public void WithState_WhenStateIsWhitespace_ThrowsDomainException()
     {
-        var location = new Location("  Boston  ", "  USA  ", "  MA  ");
+        Assert.Throws<DomainException>(() => Location.WithState("Denver", "   ", "USA"));
+    }
+
+    [Test]
+    public void WithState_TrimsWhitespace()
+    {
+        var location = Location.WithState("  Boston  ", "  MA  ", "  USA  ");
         Assert.That(location.City, Is.EqualTo("Boston"));
         Assert.That(location.Country, Is.EqualTo("USA"));
         Assert.That(location.State, Is.EqualTo("MA"));
@@ -54,16 +60,16 @@ public class LocationTests
     [Test]
     public void TestEquality_WhenAllFieldsMatch_ReturnsTrue()
     {
-        var l1 = new Location("Denver", "USA", "CO");
-        var l2 = new Location("Denver", "USA", "CO");
+        var l1 = Location.WithState("Denver", "CO", "USA");
+        var l2 = Location.WithState("Denver", "CO", "USA");
         Assert.That(l1, Is.EqualTo(l2));
     }
 
     [Test]
     public void TestEquality_WhenStateDiffers_ReturnsFalse()
     {
-        var l1 = new Location("Denver", "USA", "CO");
-        var l2 = new Location("Denver", "USA", "CA");
+        var l1 = Location.WithState("Denver", "CO", "USA");
+        var l2 = Location.WithState("Denver", "CA", "USA");
         Assert.That(l1, Is.Not.EqualTo(l2));
     }
 }
