@@ -28,6 +28,12 @@ public class UpdateStadiumAttributesRequestValidator : AbstractValidator<UpdateS
             RuleFor(r => r.Dimensions.LeftField).GreaterThan(0).WithMessage("dimensions.left_field must be positive.");
             RuleFor(r => r.Dimensions.Center).GreaterThan(0).WithMessage("dimensions.center must be positive.");
             RuleFor(r => r.Dimensions.RightField).GreaterThan(0).WithMessage("dimensions.right_field must be positive.");
+            RuleFor(r => r.Dimensions.LeftCenter)
+                .GreaterThan(0).WithMessage("dimensions.left_center must be positive when provided.")
+                .When(r => r.Dimensions.LeftCenter != 0);
+            RuleFor(r => r.Dimensions.RightCenter)
+                .GreaterThan(0).WithMessage("dimensions.right_center must be positive when provided.")
+                .When(r => r.Dimensions.RightCenter != 0);
         });
     }
 }
