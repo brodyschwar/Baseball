@@ -16,6 +16,7 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.Property(m => m.Payload).HasColumnName("payload").IsRequired();
         builder.Property(m => m.OccurredAt).HasColumnName("occurred_at").IsRequired();
         builder.Property(m => m.ProcessedAt).HasColumnName("processed_at");
+        builder.Property(m => m.RetryCount).HasColumnName("retry_count").HasDefaultValue(0).IsRequired();
 
         builder.HasIndex(m => m.OccurredAt)
                .HasDatabaseName("ix_outbox_messages_pending")

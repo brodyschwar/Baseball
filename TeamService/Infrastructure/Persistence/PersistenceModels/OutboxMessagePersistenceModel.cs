@@ -12,4 +12,5 @@ public class OutboxMessagePersistenceModel
     public string          Payload     { get; set; } = string.Empty;
     public DateTimeOffset  OccurredAt  { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
+    public int             RetryCount  { get; set; }
 }

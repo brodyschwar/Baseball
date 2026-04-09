@@ -23,9 +23,7 @@ public sealed class TeamTranslator(
         var openPeriod = source.IdentityPeriods.SingleOrDefault(p => p.EffectiveTo is null);
         var currentCity     = openPeriod?.City ?? string.Empty;
         var currentNickname = openPeriod?.Nickname ?? string.Empty;
-        var currentFullName = string.IsNullOrEmpty(currentCity)
-            ? currentNickname
-            : $"{currentCity} {currentNickname}";
+        var currentFullName = TeamNameFormatter.GetFullName(currentCity, currentNickname);
 
         var proto = new ProtoTeam
         {

@@ -3,6 +3,7 @@ using ErrorOr;
 using Microsoft.EntityFrameworkCore;
 using TeamService.Application.Abstractions.Messaging;
 using TeamService.Infrastructure.Abstractions;
+using TeamService.Presentation.GRPC.Team.Translators;
 
 namespace TeamService.Presentation.GRPC.Team.GetAllTeams;
 
@@ -24,7 +25,7 @@ public class GetAllTeamsQueryHandler(ITeamDbQueryContext _db)
         foreach (var p in periods)
         {
             var city     = p.City ?? string.Empty;
-            var fullName = string.IsNullOrEmpty(city) ? p.Nickname : $"{city} {p.Nickname}";
+            var fullName = TeamNameFormatter.GetFullName(city, p.Nickname);
             response.Teams.Add(new TeamSummary
             {
                 TeamId              = p.TeamId.ToString(),

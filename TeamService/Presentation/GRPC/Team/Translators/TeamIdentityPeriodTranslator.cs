@@ -13,9 +13,7 @@ public sealed class TeamIdentityPeriodTranslator
     public ProtoTeamIdentityPeriod Translate(TeamIdentityPeriodPersistenceModel source)
     {
         var city     = source.City ?? string.Empty;
-        var fullName = string.IsNullOrEmpty(city)
-            ? source.Nickname
-            : $"{city} {source.Nickname}";
+        var fullName = TeamNameFormatter.GetFullName(city, source.Nickname);
 
         var proto = new ProtoTeamIdentityPeriod
         {
