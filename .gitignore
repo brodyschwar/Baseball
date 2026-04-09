@@ -7,3 +7,4 @@ riderModule.iml
 .env.local
 .idea/
 Baseball.sln.DotSettings.user
+.claude/local

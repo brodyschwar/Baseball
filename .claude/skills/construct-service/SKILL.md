@@ -114,12 +114,14 @@ For proto layout conventions, see `references/phase-guide.md`.
 1. Spawn parallel Explore agents to read:
    - `PlayerService/Application/` (commands, queries, abstractions, DI).
    - `PlayerService/Presentation/` (gRPC services, interceptors, Program.cs).
+   - The published contracts for this service in `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/{Service}Service.Contracts/` — read the proto file at `protos/{service}/v1/{service}_service.proto` and the C# event records in `Events/` so you know the exact request/response message types before writing any gRPC translation code.
 2. For each command and query in the service's CLAUDE.md:
    - Create `Application/{Aggregate}/{UseCase}/{UseCase}Command.cs` (or Query).
    - Create `Application/{Aggregate}/{UseCase}/{UseCase}CommandHandler.cs` — returns `ErrorOr<T>`, never throws for expected failures.
    - Create `Application/{Aggregate}/{UseCase}/{UseCase}Validator.cs` — FluentValidation rules.
 3. Create `Application/DependencyInjection.cs` with assembly scan registration.
 4. Implement gRPC service in `Presentation/GRPC/{Aggregate}/{Service}GrpcService.cs`:
+   - The generated C# proto types live in the namespace `Baseball.Contracts.{Service}.Api.V1` (from the NuGet package added in Phase 2). Read the `.proto` file at `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/protos/{service}/v1/{service}_service.proto` to confirm exact message and field names before writing translation code.
    - Translate proto request → command/query.
    - Dispatch via the in-house dispatcher.
    - Translate `ErrorOr<T>` → proto response or `RpcException`.

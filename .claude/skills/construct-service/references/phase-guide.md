@@ -209,6 +209,16 @@ Validator class name: `{UseCase}CommandValidator` or `{UseCase}QueryValidator`. 
 
 Read `PlayerService/Application/Commands/Player/RegisterPlayer/RegisterPlayerValidator.cs` as the reference.
 
+### Proto and Contract Location
+
+Before writing any gRPC translation code, read the source of truth for message types:
+
+- **Proto file:** `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/protos/{service}/v1/{service}_service.proto` — defines every request/response message and field name exactly as generated.
+- **C# namespace:** `Baseball.Contracts.{Service}.Api.V1` — the generated types land here after the NuGet package is referenced (added in Phase 2).
+- **Event records:** `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/{Service}Service.Contracts/Events/` — sealed records and discriminator constants needed for the outbox mapper (Phase 5).
+
+Do not guess field names from the CLAUDE.md command tables — the proto file is the canonical source for the wire shape.
+
 ### gRPC Service Pattern
 
 ```csharp
