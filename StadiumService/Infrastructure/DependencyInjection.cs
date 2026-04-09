@@ -1,3 +1,5 @@
+using Baseball.Messaging.Configuration;
+using Baseball.Messaging.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +13,7 @@ using StadiumService.Domain.ValueObjects;
 using StadiumService.Infrastructure.Abstractions;
 using StadiumService.Infrastructure.Abstractions.Mapping;
 using StadiumService.Infrastructure.Abstractions.Outbox;
+using StadiumService.Infrastructure.BackgroundServices;
 using StadiumService.Infrastructure.Outbox;
 using StadiumService.Infrastructure.Persistence;
 using StadiumService.Infrastructure.Persistence.Mappers;
@@ -38,9 +41,20 @@ public static class DependencyInjection
         services.AddSingleton<IMapper<DomainStadium, StadiumPersistenceModel>, StadiumMapper>();
         services.AddSingleton<IRehydrator<StadiumPersistenceModel, DomainStadium>, StadiumRehydrator>();
 
-        // ── Outbox (writer only; polling publisher wired in Phase 5) ─────────
+        // ── Outbox ────────────────────────────────────────────────────────────
         services.AddSingleton<IOutboxEventMapper, StadiumOutboxEventMapper>();
         services.AddScoped<IOutboxWriter, OutboxWriter>();
+
+        // ── Outbox publisher pipeline ─────────────────────────────────────────
+        var kafkaOptions = configuration.GetSection("Kafka").Get<KafkaOptions>()
+            ?? throw new InvalidOperationException("Missing 'Kafka' configuration section.");
+        services.AddKafkaProducer(kafkaOptions);
+
+        services.Configure<OutboxPollingOptions>(configuration.GetSection("OutboxPolling"));
+        services.AddSingleton<IOutboxRouteRegistry, StadiumOutboxRouteRegistry>();
+        services.AddScoped<IOutboxPoller, OutboxPoller>();
+        services.AddScoped<IOutboxMessageDispatcher, OutboxMessageDispatcher>();
+        services.AddHostedService<OutboxPollingPublisher>();
 
         // ── Repositories ──────────────────────────────────────────────────────
         // Same instance is bound to both interfaces so the unit of work picks it
