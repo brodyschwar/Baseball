@@ -1,7 +1,11 @@
+using Baseball.Messaging.Configuration;
+using Baseball.Messaging.Extensions;
 using LeagueService.Application.Abstractions.Repositories;
+using LeagueService.Application.Mappers;
 using LeagueService.Infrastructure.Abstractions;
 using LeagueService.Infrastructure.Abstractions.Mapping;
 using LeagueService.Infrastructure.Abstractions.Outbox;
+using LeagueService.Infrastructure.BackgroundServices;
 using LeagueService.Infrastructure.Outbox;
 using LeagueService.Infrastructure.Persistence;
 using LeagueService.Infrastructure.Persistence.Mappers;
@@ -28,8 +32,19 @@ public static class DependencyInjection
         services.AddSingleton<IRehydrator<LeaguePersistenceModel, DomainLeague>, LeagueRehydrator>();
 
         // ── Outbox ────────────────────────────────────────────────────────────
-        // IOutboxEventMapper is registered by the Application layer (Phase 5).
+        services.AddSingleton<IOutboxEventMapper, LeagueOutboxEventMapper>();
         services.AddScoped<IOutboxWriter, OutboxWriter>();
+
+        // ── Outbox publisher pipeline ─────────────────────────────────────────
+        var kafkaOptions = configuration.GetSection("Kafka").Get<KafkaOptions>()
+            ?? throw new InvalidOperationException("Missing 'Kafka' configuration section.");
+        services.AddKafkaProducer(kafkaOptions);
+
+        services.Configure<OutboxPollingOptions>(configuration.GetSection("OutboxPolling"));
+        services.AddSingleton<IOutboxRouteRegistry, LeagueOutboxRouteRegistry>();
+        services.AddScoped<IOutboxPoller, OutboxPoller>();
+        services.AddScoped<IOutboxMessageDispatcher, OutboxMessageDispatcher>();
+        services.AddHostedService<OutboxPollingPublisher>();
 
         // ── Repositories ──────────────────────────────────────────────────────
         // Same instance bound to both IRepository<> and IPersistenceSynchronizer
