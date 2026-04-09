@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TeamService.Application.Abstractions.Messaging;
@@ -27,6 +28,15 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<AddTeamAliasCommand, TeamAliasId>,           AddTeamAliasCommandHandler>();
         services.AddScoped<ICommandHandler<RemoveTeamAliasCommand>,                     RemoveTeamAliasCommandHandler>();
         services.AddScoped<ICommandHandler<PromoteTeamAliasToPrimaryCommand>,           PromoteTeamAliasToPrimaryCommandHandler>();
+
+        // Command validators — run by the dispatcher pipeline before the handler executes.
+        services.AddScoped<IValidator<RegisterTeamCommand>,               RegisterTeamCommandValidator>();
+        services.AddScoped<IValidator<ChangeTeamIdentityCommand>,         ChangeTeamIdentityCommandValidator>();
+        services.AddScoped<IValidator<AssignTeamExternalIdCommand>,       AssignTeamExternalIdCommandValidator>();
+        services.AddScoped<IValidator<RemoveTeamExternalIdCommand>,       RemoveTeamExternalIdCommandValidator>();
+        services.AddScoped<IValidator<AddTeamAliasCommand>,               AddTeamAliasCommandValidator>();
+        services.AddScoped<IValidator<RemoveTeamAliasCommand>,            RemoveTeamAliasCommandValidator>();
+        services.AddScoped<IValidator<PromoteTeamAliasToPrimaryCommand>,  PromoteTeamAliasToPrimaryCommandValidator>();
 
         return services;
     }

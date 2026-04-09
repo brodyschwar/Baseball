@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using ErrorOr;
 using TeamService.Domain;
+using TeamService.Application.Abstractions.Outbox;
 using TeamService.Infrastructure.Abstractions;
 using TeamService.Infrastructure.Abstractions.Outbox;
 using TeamService.Infrastructure.Persistence.PersistenceModels;

@@ -17,7 +17,8 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.Property(m => m.OccurredAt).HasColumnName("occurred_at").IsRequired();
         builder.Property(m => m.ProcessedAt).HasColumnName("processed_at");
 
-        builder.HasIndex(m => new { m.ProcessedAt, m.OccurredAt })
-               .HasDatabaseName("ix_outbox_messages_pending");
+        builder.HasIndex(m => m.OccurredAt)
+               .HasDatabaseName("ix_outbox_messages_pending")
+               .HasFilter("processed_at IS NULL");
     }
 }

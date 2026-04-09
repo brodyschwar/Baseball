@@ -8,6 +8,7 @@ using TeamService.Application.Queries.Team.FindTeamByExternalId;
 using TeamService.Domain.ValueObjects;
 using TeamService.Infrastructure.Abstractions;
 using TeamService.Infrastructure.Abstractions.Mapping;
+using TeamService.Application.Abstractions.Outbox;
 using TeamService.Infrastructure.Abstractions.Outbox;
 using TeamService.Infrastructure.BackgroundServices;
 using TeamService.Infrastructure.Outbox;

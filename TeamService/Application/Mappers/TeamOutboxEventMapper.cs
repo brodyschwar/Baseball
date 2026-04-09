@@ -1,6 +1,6 @@
 using TeamService.Domain;
 using TeamService.Domain.Events;
-using TeamService.Infrastructure.Abstractions.Outbox;
+using TeamService.Application.Abstractions.Outbox;
 using Contract = Baseball.Contracts.Team.Events;
 
 namespace TeamService.Application.Mappers;
