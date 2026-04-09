@@ -210,6 +210,7 @@ Stadium identity resolution is **deterministic only** — there is no fuzzy name
 | `GetStadiumByExternalId(source, value)` | Returns `StadiumId` (not the full aggregate) — used by ingestion pipelines to resolve to a canonical ID. |
 | `WasStadiumActiveOn(StadiumId, DateOnly)` | Returns `bool`. Active if `openedOn <= date AND (closedOn IS NULL OR closedOn > date)`. **Does not load the full aggregate** — projection query selecting only `opened_on` and `closed_on`. This is the hot read path for Season Service validation when scheduling a game. |
 | `GetAllStadiums(includeClosedStadiums?)` | Returns summary list (no ExternalIds). Defaults to active-only (`closedOn IS NULL`). |
+| `GetStadiumAttributesOn(StadiumId, DateOnly)` | Returns the stadium's physical attributes (name, location, type, orientation, surface, elevation, capacity, dimensions) if the stadium was active on the given date. Returns `Error.NotFound` if the stadium did not exist or was not active on that date. **Does not track intra-lifetime history** — the current record is returned for any date within the operational period; the `StadiumAttributesUpdated` event stream carries the raw material to reconstruct point-in-time history externally if needed. Implemented as a projection query: check activity first, load attributes only if active. |
 
 **`WasStadiumActiveOn` implementation note:** This query is called by the Season Service for every `ScheduleGame` command. Implement it as a dedicated `IQueryHandler` in Infrastructure using a projection query — never load the full stadium aggregate for this path:
 
@@ -384,6 +385,7 @@ The proto and event contracts live in `Baseball.Contracts/protos/stadium/v1/stad
 - `GetStadiumByExternalId(GetStadiumByExternalIdRequest) returns (GetStadiumByExternalIdResponse)` — returns `StadiumId` only
 - `WasStadiumActiveOn(WasStadiumActiveOnRequest) returns (WasStadiumActiveOnResponse)` — returns `bool`
 - `GetAllStadiums(GetAllStadiumsRequest) returns (GetAllStadiumsResponse)` — `include_closed_stadiums` bool flag
+- `GetStadiumAttributesOn(GetStadiumAttributesOnRequest) returns (GetStadiumAttributesOnResponse)` — returns `StadiumAttributes` message (name, location, type, orientation, surface, elevation, capacity, dimensions); NOT_FOUND if stadium doesn't exist or wasn't active on that date
 
 **`StadiumCommandService`** (write, authenticated):
 - `RegisterStadium(RegisterStadiumRequest) returns (RegisterStadiumResponse)` — returns `StadiumId`
