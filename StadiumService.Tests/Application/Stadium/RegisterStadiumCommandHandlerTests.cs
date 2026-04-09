@@ -95,6 +95,23 @@ public class RegisterStadiumCommandHandlerTests
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Type, Is.EqualTo(ErrorType.Conflict));
+        Assert.That(result.FirstError.Description, Does.Contain("BOS07"));
+    }
+
+    [Test]
+    public async Task HandleAsync_ShouldReturnConflictError_ReferencingAllCandidateIds_WhenMultipleExternalIdsSupplied()
+    {
+        _uow.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Error.Conflict(IUnitOfWork.UniqueViolationCode, "unique violation"));
+
+        var extId1 = new StadiumExternalId(StadiumExternalIdSource.Retrosheet, "BOS07");
+        var extId2 = new StadiumExternalId(StadiumExternalIdSource.MlbStatsApi, "3");
+        var result = await _sut.HandleAsync(FenwayCommand(new[] { extId1, extId2 }));
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Type, Is.EqualTo(ErrorType.Conflict));
+        Assert.That(result.FirstError.Description, Does.Contain("BOS07"));
+        Assert.That(result.FirstError.Description, Does.Contain("3"));
     }
 
     [Test]

@@ -32,7 +32,7 @@ public class AssignStadiumExternalIdCommandHandler(
         if (commitResult.IsError)
         {
             if (commitResult.Errors.Any(e => e.Code == IUnitOfWork.UniqueViolationCode))
-                return StadiumErrors.ExternalIdConflict(command.ExternalId.Source, command.ExternalId.Value);
+                return StadiumErrors.ExternalIdConflict([command.ExternalId]);
 
             return commitResult.Errors;
         }

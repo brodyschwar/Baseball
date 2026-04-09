@@ -13,6 +13,7 @@ public class CloseStadiumRequestValidator : AbstractValidator<CloseStadiumReques
             .Must(id => Guid.TryParse(id, out _)).WithMessage("stadium_id must be a valid GUID.");
 
         RuleFor(r => r.ClosedOn)
-            .Must(d => !d.IsUnset()).WithMessage("closed_on is required.");
+            .Must(d => !d.IsUnset()).WithMessage("closed_on is required.")
+            .Must(d => d.IsValidCalendarDate()).WithMessage("closed_on must be a valid calendar date.");
     }
 }

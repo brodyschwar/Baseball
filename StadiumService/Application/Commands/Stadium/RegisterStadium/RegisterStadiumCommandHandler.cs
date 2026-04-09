@@ -39,9 +39,8 @@ public class RegisterStadiumCommandHandler(
         {
             if (commitResult.Errors.Any(e => e.Code == IUnitOfWork.UniqueViolationCode))
             {
-                var conflicting = command.InitialExternalIds.FirstOrDefault();
-                return conflicting is not null
-                    ? StadiumErrors.ExternalIdConflict(conflicting.Source, conflicting.Value)
+                return command.InitialExternalIds.Count > 0
+                    ? StadiumErrors.ExternalIdConflict(command.InitialExternalIds)
                     : commitResult.Errors.First();
             }
 

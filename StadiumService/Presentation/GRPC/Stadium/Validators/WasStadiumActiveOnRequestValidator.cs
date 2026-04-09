@@ -13,6 +13,7 @@ public class WasStadiumActiveOnRequestValidator : AbstractValidator<WasStadiumAc
             .Must(id => Guid.TryParse(id, out _)).WithMessage("stadium_id must be a valid GUID.");
 
         RuleFor(r => r.Date)
-            .Must(d => !d.IsUnset()).WithMessage("date is required.");
+            .Must(d => !d.IsUnset()).WithMessage("date is required.")
+            .Must(d => d.IsValidCalendarDate()).WithMessage("date must be a valid calendar date.");
     }
 }

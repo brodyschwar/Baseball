@@ -19,7 +19,8 @@ public class RegisterStadiumRequestValidator : AbstractValidator<RegisterStadium
         });
 
         RuleFor(r => r.OpenedOn)
-            .Must(d => !d.IsUnset()).WithMessage("opened_on is required.");
+            .Must(d => !d.IsUnset()).WithMessage("opened_on is required.")
+            .Must(d => d.IsValidCalendarDate()).WithMessage("opened_on must be a valid calendar date.");
 
         RuleFor(r => r.Type)
             .NotEqual(StadiumType.Unspecified).WithMessage("type must be specified.");

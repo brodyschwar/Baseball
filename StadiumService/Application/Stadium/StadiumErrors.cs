@@ -13,12 +13,10 @@ public static class StadiumErrors
     public static Error NotFound(StadiumId id) =>
         Error.NotFound("Stadium.NotFound", $"No stadium found with id '{id.Value}'.");
 
-    /// <summary>
-    /// Surfaced when a unique-index violation on <c>(source, value)</c> is detected at commit
-    /// time — the supplied external id is already assigned to a different stadium.
-    /// </summary>
-    public static Error ExternalIdConflict(StadiumExternalIdSource source, string value) =>
+    public static Error ExternalIdConflict(IReadOnlyList<StadiumExternalId> candidates) =>
         Error.Conflict(
             "Stadium.ExternalIdConflict",
-            $"External id ({source}, '{value}') is already assigned to another stadium.");
+            candidates.Count == 1
+                ? $"External id ({candidates[0].Source}, '{candidates[0].Value}') is already assigned to another stadium."
+                : $"One of the following external ids is already assigned to another stadium: {string.Join(", ", candidates.Select(c => $"({c.Source}, '{c.Value}')"))}");
 }
