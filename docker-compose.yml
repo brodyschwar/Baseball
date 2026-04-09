@@ -4,8 +4,9 @@
 #   postgres        ← shared PostgreSQL instance; each service owns its own DB.
 #   kafka           ← single-broker KRaft Kafka (no Zookeeper). Inside the
 #                     compose network: kafka:9092. From host: localhost:9094.
-#   player-service  ← PlayerService gRPC (depends on postgres + kafka)
-#   team-service    ← TeamService gRPC   (depends on postgres + kafka)
+#   player-service  ← PlayerService gRPC  (depends on postgres + kafka)
+#   team-service    ← TeamService gRPC    (depends on postgres + kafka)
+#   stadium-service ← StadiumService gRPC (depends on postgres + kafka)
 #
 # Persistent state lives in named volumes:
 #   - baseball_postgres_data   → /var/lib/postgresql/data
@@ -123,6 +124,29 @@ services:
       OutboxPolling__BatchSize: "100"
     ports:
       - "5063:8080"
+
+  stadium-service:
+    build:
+      context: .
+      dockerfile: StadiumService/Dockerfile
+      secrets:
+        - github_token
+    container_name: baseball-stadium-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=baseball_stadiums;Username=postgres;Password=postgres"
+      Kafka__BootstrapServers: "kafka:9092"
+      OutboxPolling__PollingIntervalSeconds: "5"
+      OutboxPolling__BatchSize: "100"
+    ports:
+      - "5064:8080"
 
 volumes:
   baseball_postgres_data:
