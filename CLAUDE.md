@@ -142,7 +142,7 @@ The Domain layer has **zero** framework references. Application depends only on 
 
 ### Domain layer
 
-- **`Entity<TId>`** and **`AggregateRoot<TId>`** base classes. Aggregate roots additionally hold a `_domainEvents` list and expose `Raise(IDomainEvent)` / `PullDomainEvents()`.
+- **`Entity<TId>`** and **`AggregateRoot<TId>`** base classes. Aggregate roots additionally hold a `_domainEvents` list and expose `Raise(IDomainEvent)`, a read-only `DomainEvents` property, and `ClearDomainEvents()`. Repositories read `DomainEvents` then call `ClearDomainEvents()` after writing events to the outbox.
 - **Strongly-typed IDs as value objects** (e.g. `PlayerId`, `TeamId`). New IDs are minted via `<Id>.New()`; rehydrated from persistence via `<Id>.From(Guid)`. Composite IDs (e.g. `TeamSeasonId(TeamId, SeasonId)`, `SeasonId(LeagueId, Year)`) are also value objects with structural equality.
 - **`ValueObject`** base class implements structural equality by component list.
 - **Builder pattern** for constructing aggregates: nested `Builder` class with fluent setters and a private constructor on the aggregate, so the aggregate can only be constructed through the builder. Used both for *new* entity creation (`Builder.New().AsNewEntity()...Build()`) and for *rehydration* from persistence (`Builder.New().SetId(existingId)...Build()`).

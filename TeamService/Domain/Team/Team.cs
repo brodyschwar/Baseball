@@ -49,6 +49,45 @@ public class Team : AggregateRoot<TeamId>
 
     #endregion
 
+    #region Builder
+
+    /// <summary>
+    /// Fluent builder for constructing <see cref="Team"/> instances. Use
+    /// <see cref="New"/> to start a new aggregate (ID minted on <see cref="Build"/>)
+    /// or supply an existing ID via <see cref="WithId"/> for rehydration from persistence.
+    ///
+    /// Prefer the <see cref="Register"/> and <see cref="Rehydrate"/> factory methods
+    /// for the two standard construction paths; use the builder directly only when
+    /// constructing test fixtures or when neither factory fits.
+    /// </summary>
+    public sealed class Builder
+    {
+        private TeamId? _id;
+        private IEnumerable<TeamIdentityPeriod> _identityHistory = [];
+        private IEnumerable<TeamAlias> _aliases = [];
+        private IEnumerable<TeamExternalId> _externalIds = [];
+
+        private Builder() { }
+
+        /// <summary>Creates a new builder. Call <see cref="Build"/> when done.</summary>
+        public static Builder New() => new();
+
+        /// <summary>Sets the team ID. When omitted, <see cref="Build"/> mints a new GUID.</summary>
+        public Builder WithId(TeamId id) { _id = id; return this; }
+
+        public Builder WithIdentityHistory(IEnumerable<TeamIdentityPeriod> history) { _identityHistory = history; return this; }
+        public Builder WithAliases(IEnumerable<TeamAlias> aliases) { _aliases = aliases; return this; }
+        public Builder WithExternalIds(IEnumerable<TeamExternalId> externalIds) { _externalIds = externalIds; return this; }
+
+        /// <summary>
+        /// Constructs the <see cref="Team"/> aggregate. Throws <see cref="DomainException"/>
+        /// if the accumulated state violates any invariant.
+        /// </summary>
+        public Team Build() => new(_id ?? TeamId.New(), _identityHistory, _aliases, _externalIds);
+    }
+
+    #endregion
+
     #region Factories
 
     /// <summary>
@@ -79,11 +118,11 @@ public class Team : AggregateRoot<TeamId>
         var fullName = foundingPeriod.FullName;
         var primaryAlias = new TeamAlias(TeamAliasId.New(), fullName, source: null, isPrimary: true);
 
-        var team = new Team(
-            TeamId.New(),
-            identityHistory: [foundingPeriod],
-            aliases: [primaryAlias],
-            externalIds: seededExternalIds);
+        var team = Builder.New()
+            .WithIdentityHistory([foundingPeriod])
+            .WithAliases([primaryAlias])
+            .WithExternalIds(seededExternalIds)
+            .Build();
 
         team.Raise(new TeamRegistered(
             team.Id,
@@ -108,7 +147,12 @@ public class Team : AggregateRoot<TeamId>
         IEnumerable<TeamAlias> aliases,
         IEnumerable<TeamExternalId> externalIds)
     {
-        var team = new Team(id, identityHistory, aliases, externalIds);
+        var team = Builder.New()
+            .WithId(id)
+            .WithIdentityHistory(identityHistory)
+            .WithAliases(aliases)
+            .WithExternalIds(externalIds)
+            .Build();
         team.ClearDomainEvents();
         return team;
     }
