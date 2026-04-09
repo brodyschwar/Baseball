@@ -36,4 +36,11 @@ public static class TeamDomainErrors
     // ── Not found (intra-aggregate) ───────────────────────────────────────────
     public static Error AliasNotFound(TeamAliasId aliasId) =>
         Error.NotFound("Team.AliasNotFound", $"Alias {aliasId.Value} does not exist on this team.");
+
+    // ── Unexpected (data-integrity guard) ────────────────────────────────────
+    public static Error PrimaryAliasInvariantViolated =>
+        Error.Unexpected(
+            "Team.PrimaryAliasInvariantViolated",
+            "Exactly one primary alias expected. This indicates a data integrity issue — " +
+            "the aggregate was rehydrated into an invalid state.");
 }

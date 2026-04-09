@@ -235,7 +235,8 @@ public class Team : AggregateRoot<TeamId>
         // Rewrite the primary alias to reflect the new full name. If a non-primary alias
         // already holds the new full name (e.g., a future rename back to a historical
         // identity), remove it first so we don't end up with a duplicate normalized value.
-        var primary = _aliases.Single(a => a.IsPrimary);
+        var primary = _aliases.SingleOrDefault(a => a.IsPrimary);
+        if (primary is null) return TeamDomainErrors.PrimaryAliasInvariantViolated;
         var newNormalized = NameNormalization.Normalize(newFullName);
         var collidingAlias = _aliases.FirstOrDefault(a => !a.IsPrimary && a.NormalizedValue == newNormalized);
         if (collidingAlias is not null)
@@ -332,7 +333,8 @@ public class Team : AggregateRoot<TeamId>
 
         if (alias.IsPrimary) return Result.Success;
 
-        var demoted = _aliases.Single(a => a.IsPrimary);
+        var demoted = _aliases.SingleOrDefault(a => a.IsPrimary);
+        if (demoted is null) return TeamDomainErrors.PrimaryAliasInvariantViolated;
         demoted.Demote();
 
         alias.Promote();

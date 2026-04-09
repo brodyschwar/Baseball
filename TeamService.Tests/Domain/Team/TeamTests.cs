@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.Time.Testing;
 using TeamService.Domain.Enums;
 using TeamService.Domain.Events;
@@ -430,5 +431,47 @@ public class TeamTests
 
         var evt = team.DomainEvents.OfType<TeamRegistered>().Single();
         Assert.That(evt.OccurredAt, Is.EqualTo(new DateTimeOffset(2026, 4, 8, 12, 0, 0, TimeSpan.Zero)));
+    }
+
+    // ── Primary-alias invariant guard (ErrorOr paths) ─────────────────────────
+
+    /// <summary>
+    /// Uses reflection to corrupt the alias collection after construction so the
+    /// primary-alias invariant is broken. Verifies that mutating methods return
+    /// ErrorOr errors rather than throwing.
+    /// </summary>
+    private static void RemovePrimaryAlias(DomainTeam team)
+    {
+        var field = typeof(DomainTeam).GetField("_aliases", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var aliases = (List<TeamAlias>)field.GetValue(team)!;
+        aliases.RemoveAll(a => a.IsPrimary);
+    }
+
+    [Test]
+    public void TestChangeIdentity_WhenNoPrimaryAlias_ReturnsUnexpectedError()
+    {
+        var team = TeamBuilder.RedSox();
+        RemovePrimaryAlias(team);
+
+        var result = team.ChangeIdentity("Washington", "Nationals", "WSN",
+            new DateOnly(2005, 4, 4), IdentityChangeReason.Relocation);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Team.PrimaryAliasInvariantViolated"));
+        Assert.That(result.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Unexpected));
+    }
+
+    [Test]
+    public void TestPromoteAliasToPrimary_WhenNoPrimaryAlias_ReturnsUnexpectedError()
+    {
+        var team = TeamBuilder.RedSox();
+        var aliasId = team.AddAlias("Sox").Value;
+        RemovePrimaryAlias(team);
+
+        var result = team.PromoteAliasToPrimary(aliasId);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Team.PrimaryAliasInvariantViolated"));
+        Assert.That(result.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Unexpected));
     }
 }
