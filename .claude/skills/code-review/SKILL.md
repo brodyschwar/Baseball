@@ -1,7 +1,7 @@
 ---
 name: code-review
 description: Deep-dive code review skill. Investigates a scoped area of the codebase for bugs, security issues, anti-patterns, and code smells. Produces a prioritized findings document, then guides the user through an iterative, commit-per-batch fix loop.
-version: 0.1.0
+version: 0.2.0
 ---
 
 # Code Review Workflow
@@ -17,14 +17,21 @@ The user invokes this skill with a scope argument describing what to review (e.g
    - A single service layer (`StadiumService/Domain/`)
    - An entire service (`StadiumService/`)
    - A cross-cutting concern (e.g. "outbox pipeline across all services")
-3. Divide the scope into **independent investigation slices** that can be explored in parallel. Good slice boundaries: separate layers (Domain / Application / Infrastructure / Presentation), separate aggregates, or separate cross-cutting concerns.
-4. State the slices back to the user and confirm you are starting the investigation.
+3. **Build a project context brief** before spawning any agents. Read the root `CLAUDE.md` and any service-level `CLAUDE.md` under the scope path. Extract and record:
+   - Explicitly permitted architectural deviations (e.g. "Presentation depends on all three layers for composition")
+   - Pre-production posture (e.g. "greenfield, no live consumers, breaking changes are cheap")
+   - Reference implementation pointer (e.g. `PlayerService/` is the established pattern)
+   - Established patterns that differ from common conventions (e.g. a two-step `DomainEvents` + `ClearDomainEvents()` instead of an atomic `PullDomainEvents()`)
+
+   This brief must be passed verbatim into every investigation agent's prompt in Phase 1. Agents without this context will apply generic rules instead of project-specific ones and will raise false positives for intentional design choices.
+4. Divide the scope into **independent investigation slices** that can be explored in parallel. Good slice boundaries: separate layers (Domain / Application / Infrastructure / Presentation), separate aggregates, or separate cross-cutting concerns.
+5. State the slices back to the user and confirm you are starting the investigation.
 
 ---
 
 ## Phase 1 — Investigation (Parallel)
 
-Spawn one Explore subagent per slice identified in Phase 0. Each agent independently probes its slice for:
+Spawn one Explore subagent per slice identified in Phase 0. Provide each agent with the **project context brief** from Phase 0. Each agent independently probes its slice for:
 
 | Category | What to look for |
 |---|---|
@@ -33,6 +40,15 @@ Spawn one Explore subagent per slice identified in Phase 0. Each agent independe
 | **Anti-Pattern** | Violations of the project's architecture rules (domain depending on infrastructure, EF types leaking into application layer, handler that throws instead of returning ErrorOr, etc.) |
 | **Code Smell** | Dead code, duplicated logic, god objects, primitive obsession, leaky abstractions, inconsistent naming |
 | **Performance** | N+1 query patterns, missing indexes, synchronous I/O on hot paths, unbounded collection loads |
+
+**Investigation rules — apply these before raising any finding:**
+
+| Rule | How to apply |
+|---|---|
+| **Verify-before-raising** | For any finding whose title contains "missing," "no X," or "X doesn't inherit/implement Y," grep for X in the codebase first. If the pattern exists in the reference implementation but not the target service, note it as a systemic inconsistency. If it doesn't exist anywhere in the codebase, the finding may be based on an external assumption — verify against the project context brief before raising it. |
+| **Pre-production filter** | If the project context brief indicates greenfield / pre-production with no live consumers, downgrade any finding that is only risky in a production deployment (e.g. dev credentials in local config, missing auth on internal dev endpoints) to **Low** and tag it "pre-production accepted." Do not raise as High or Critical. |
+| **YAGNI qualifier** | For Anti-Pattern findings, ask: "Is this actionable right now, or does the fix require empty boilerplate / infrastructure for patterns not yet in use?" If the latter, cap severity at **Low** and note it as "defer until needed." |
+| **Already-implemented check** | Before writing up any finding, read the specific file and line(s) cited. Confirm the problem exists in the current code. For "missing validation" findings, grep for the validation logic — it may already exist in a constructor, validator, or sibling class. |
 
 Each Explore agent should return a structured list of findings. Each finding must include:
 - A short title
@@ -51,7 +67,12 @@ Each Explore agent should return a structured list of findings. Each finding mus
 | Medium | Code smell that will cause maintenance pain, missing validation at a system boundary, performance issue under load |
 | Low | Style inconsistency, minor naming issue, opportunity to simplify |
 
-After all agents return, merge and de-duplicate findings. Assign each a sequential **Issue ID** (`CR-001`, `CR-002`, …). Sort by priority (Critical first), then by file path within a priority group.
+After all agents return, run a **false-positive filter** before deduplicating:
+
+1. Cross-check every finding against the project context brief. Any finding directly contradicted by a documented, intentional pattern in `CLAUDE.md` is a false positive — drop it.
+2. For any remaining "missing X" or "X not implemented" finding that an agent raised without citing a specific line of evidence, verify it in code before keeping it.
+
+Then merge and de-duplicate the surviving findings. Assign each a sequential **Issue ID** (`CR-001`, `CR-002`, …). Sort by priority (Critical first), then by file path within a priority group.
 
 ---
 
