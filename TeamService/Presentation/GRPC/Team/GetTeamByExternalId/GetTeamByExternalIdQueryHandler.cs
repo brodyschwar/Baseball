@@ -18,18 +18,8 @@ public class GetTeamByExternalIdQueryHandler(
         GetTeamByExternalIdQuery query, CancellationToken cancellationToken = default)
     {
         var sourceInt = (int)query.Source;
-        var teamId = await _db.TeamExternalIds
-            .Where(e => e.Source == sourceInt && e.Value == query.Value)
-            .Select(e => (Guid?)e.TeamId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (!teamId.HasValue)
-            return Error.NotFound(
-                "Team.NotFound",
-                $"No team found with external id ({query.Source}, {query.Value}).");
-
         var model = await _db.Teams
-            .Where(t => t.Id == teamId.Value)
+            .Where(t => t.ExternalIds.Any(e => e.Source == sourceInt && e.Value == query.Value))
             .Include(t => t.IdentityPeriods)
             .Include(t => t.Aliases)
             .Include(t => t.ExternalIds)
@@ -38,7 +28,7 @@ public class GetTeamByExternalIdQueryHandler(
         if (model is null)
             return Error.NotFound(
                 "Team.NotFound",
-                $"External id ({query.Source}, {query.Value}) is registered but the team record is missing.");
+                $"No team found with external id ({query.Source}, {query.Value}).");
 
         return new GetTeamByExternalIdResponse { Team = _translator.Translate(model) };
     }
