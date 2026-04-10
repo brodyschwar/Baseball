@@ -8,6 +8,7 @@
 #   team-service    ← TeamService gRPC    (depends on postgres + kafka)
 #   stadium-service ← StadiumService gRPC (depends on postgres + kafka)
 #   league-service  ← LeagueService gRPC  (depends on postgres + kafka)
+#   season-service  ← SeasonService gRPC  (depends on postgres + kafka + sibling services)
 #
 # Persistent state lives in named volumes:
 #   - baseball_postgres_data   → /var/lib/postgresql/data
@@ -171,6 +172,33 @@ services:
       OutboxPolling__BatchSize: "100"
     ports:
       - "5065:8080"
+
+  season-service:
+    build:
+      context: .
+      dockerfile: SeasonService/Dockerfile
+      secrets:
+        - github_token
+    container_name: baseball-season-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=baseball_seasons;Username=postgres;Password=postgres"
+      Kafka__BootstrapServers: "kafka:9092"
+      OutboxPolling__PollingIntervalSeconds: "5"
+      OutboxPolling__BatchSize: "100"
+      # Cross-service gRPC endpoints (compose-internal names)
+      ServiceEndpoints__League: "http://league-service:8080"
+      ServiceEndpoints__Team: "http://team-service:8080"
+      ServiceEndpoints__Stadium: "http://stadium-service:8080"
+    ports:
+      - "5066:8080"
 
 volumes:
   baseball_postgres_data:
