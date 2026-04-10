@@ -74,8 +74,17 @@ public static class ProtoConverters
 
     // ── Persistence model → proto ScheduledGame ───────────────────────────────
     public static ScheduledGame ToProto(
-        this SeasonService.Infrastructure.Persistence.PersistenceModels.ScheduledGamePersistenceModel m) =>
-        new()
+        this SeasonService.Infrastructure.Persistence.PersistenceModels.ScheduledGamePersistenceModel m)
+    {
+        if (!System.Enum.IsDefined(typeof(DomainGameType), m.GameType))
+            throw new InvalidOperationException(
+                $"Scheduled game {m.Id} has unrecognised GameType value {m.GameType} in the database.");
+
+        if (!System.Enum.IsDefined(typeof(DomainGameStatus), m.Status))
+            throw new InvalidOperationException(
+                $"Scheduled game {m.Id} has unrecognised Status value {m.Status} in the database.");
+
+        return new()
         {
             ScheduledGameId = m.Id.ToString(),
             LeagueId        = m.LeagueId.ToString(),
@@ -87,6 +96,7 @@ public static class ProtoConverters
             GameType        = ((DomainGameType)m.GameType).ToProto(),
             Status          = ((DomainGameStatus)m.Status).ToProto()
         };
+    }
 
     // ── Persistence model → proto TeamSeason ─────────────────────────────────
     public static TeamSeason ToProto(

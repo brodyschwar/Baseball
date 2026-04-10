@@ -23,10 +23,19 @@ public class GetDivisionQueryHandler(
                 cancellationToken: cancellationToken);
 
             var d = response.Division;
+
+            if (!Guid.TryParse(d.DivisionId, out var divisionGuid) ||
+                !Guid.TryParse(d.ConferenceId, out var conferenceGuid) ||
+                !Guid.TryParse(d.LeagueId, out var leagueGuid))
+            {
+                return Error.Failure("LeagueService.MalformedResponse",
+                    "LeagueService returned a malformed GUID in the division response.");
+            }
+
             return new DivisionDetail(
-                DivisionId.From(Guid.Parse(d.DivisionId)),
-                ConferenceId.From(Guid.Parse(d.ConferenceId)),
-                LeagueId.From(Guid.Parse(d.LeagueId)));
+                DivisionId.From(divisionGuid),
+                ConferenceId.From(conferenceGuid),
+                LeagueId.From(leagueGuid));
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
         {
