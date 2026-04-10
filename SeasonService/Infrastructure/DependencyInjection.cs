@@ -1,10 +1,16 @@
+using Baseball.Messaging.Configuration;
+using Baseball.Messaging.Extensions;
 using Microsoft.EntityFrameworkCore;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Abstractions.Messaging;
+using SeasonService.Application.Mappers;
 using SeasonService.Domain.ScheduledGame;
 using SeasonService.Domain.ValueObjects;
 using SeasonService.Infrastructure.Abstractions;
 using SeasonService.Infrastructure.Abstractions.Mapping;
 using SeasonService.Infrastructure.Abstractions.Outbox;
+using SeasonService.Infrastructure.BackgroundServices;
+using SeasonService.Infrastructure.Outbox;
 using SeasonService.Infrastructure.Persistence;
 using SeasonService.Infrastructure.Persistence.Mappers;
 using SeasonService.Infrastructure.Persistence.PersistenceModels;
@@ -35,9 +41,19 @@ public static class DependencyInjection
         services.AddSingleton<IRehydrator<ScheduledGamePersistenceModel, DomainGame>, ScheduledGameRehydrator>();
 
         // ── Outbox ────────────────────────────────────────────────────────────
-        // IOutboxEventMapper is registered in Phase 5 (Application/Mappers/SeasonOutboxEventMapper)
-        // along with outbox routes and the polling publisher.
+        services.AddSingleton<IOutboxEventMapper, SeasonOutboxEventMapper>();
         services.AddScoped<IOutboxWriter, OutboxWriter>();
+
+        // ── Outbox publisher pipeline ─────────────────────────────────────────
+        var kafkaOptions = configuration.GetSection("Kafka").Get<KafkaOptions>()
+            ?? throw new InvalidOperationException("Missing 'Kafka' configuration section.");
+        services.AddKafkaProducer(kafkaOptions);
+
+        services.Configure<OutboxPollingOptions>(configuration.GetSection("OutboxPolling"));
+        services.AddSingleton<IOutboxRouteRegistry, SeasonOutboxRouteRegistry>();
+        services.AddScoped<IOutboxPoller, OutboxPoller>();
+        services.AddScoped<IOutboxMessageDispatcher, OutboxMessageDispatcher>();
+        services.AddHostedService<OutboxPollingPublisher>();
 
         // ── Repositories ──────────────────────────────────────────────────────
         // Each repository is bound to its specific interface, the generic IRepository<>,

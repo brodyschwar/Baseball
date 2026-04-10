@@ -1,0 +1,64 @@
+using System.Data;
+using ErrorOr;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using SeasonService.Infrastructure.Abstractions.Outbox;
+using SeasonService.Infrastructure.Persistence;
+
+namespace SeasonService.Infrastructure.Outbox;
+
+/// <summary>
+/// Claims pending outbox rows under <c>FOR UPDATE SKIP LOCKED</c> and dispatches each
+/// inside the same transaction. Concurrent pollers (multi-replica deployments) cannot
+/// fetch the same row twice — Postgres skips locked rows for the second caller.
+/// </summary>
+internal sealed class OutboxPoller(SeasonDbContext _context) : IOutboxPoller
+{
+    public async Task ProcessBatchAsync(
+        int batchSize,
+        Func<OutboxMessage, CancellationToken, Task<ErrorOr<Success>>> dispatchAsync,
+        CancellationToken ct = default)
+    {
+        await using IDbContextTransaction tx = await _context.Database
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+
+        var rows = await _context.OutboxMessages
+            .FromSqlRaw(
+                """
+                SELECT id, event_type, payload, occurred_at, processed_at
+                FROM outbox_messages
+                WHERE processed_at IS NULL
+                ORDER BY occurred_at
+                LIMIT {0}
+                FOR UPDATE SKIP LOCKED
+                """,
+                batchSize)
+            .AsNoTracking()
+            .ToListAsync(ct);
+
+        if (rows.Count == 0)
+        {
+            await tx.CommitAsync(ct);
+            return;
+        }
+
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var message        = new OutboxMessage(row.Id, row.EventType, row.Payload, row.OccurredAt);
+            var dispatchResult = await dispatchAsync(message, ct);
+
+            if (dispatchResult.IsError)
+                continue;
+
+            await _context.OutboxMessages
+                .Where(m => m.Id == row.Id)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(m => m.ProcessedAt, DateTimeOffset.UtcNow),
+                    ct);
+        }
+
+        await tx.CommitAsync(ct);
+    }
+}
