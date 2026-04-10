@@ -12,5 +12,9 @@ public class GetSeasonScheduleRequestValidator : AbstractValidator<GetSeasonSche
             .Must(id => Guid.TryParse(id, out _)).WithMessage("league_id must be a valid GUID.");
 
         RuleFor(r => r.Year).GreaterThan(0).WithMessage("year is required.");
+
+        RuleFor(r => r.GameTypeFilter)
+            .Must(gt => Enum.IsDefined(typeof(GameType), gt))
+            .WithMessage("game_type_filter must be a known game type value.");
     }
 }

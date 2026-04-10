@@ -16,9 +16,13 @@ public class GetGamesOnDateRequestValidator : AbstractValidator<GetGamesOnDateRe
         RuleFor(r => r.Date).NotNull().WithMessage("date is required.");
         When(r => r.Date is not null, () =>
         {
-            RuleFor(r => r.Date.Year).GreaterThan(0).WithMessage("date.year is required.");
-            RuleFor(r => r.Date.Month).InclusiveBetween(1, 12).WithMessage("date.month must be 1–12.");
-            RuleFor(r => r.Date.Day).InclusiveBetween(1, 31).WithMessage("date.day must be 1–31.");
+            RuleFor(r => r.Date)
+                .Must(d =>
+                {
+                    try { _ = new DateOnly(d.Year, d.Month, d.Day); return true; }
+                    catch { return false; }
+                })
+                .WithMessage("date must be a valid calendar date.");
         });
     }
 }
