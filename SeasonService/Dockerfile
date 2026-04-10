@@ -45,6 +45,12 @@ RUN dotnet publish SeasonService/SeasonService.csproj \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
+# Npgsql probes for libgssapi_krb5.so.2 at startup; install it so the warning
+# (and potential load failure) does not appear in logs.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+ && rm -rf /var/lib/apt/lists/*
+
 # Run as the built-in non-root user shipped with the aspnet image.
 USER $APP_UID
 

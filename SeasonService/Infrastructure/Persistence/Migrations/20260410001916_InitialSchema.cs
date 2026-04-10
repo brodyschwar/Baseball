@@ -94,13 +94,15 @@ namespace SeasonService.Infrastructure.Persistence.Migrations
                 table: "scheduled_games",
                 columns: new[] { "away_team_id", "league_id", "year" });
 
-            // Functional index on (scheduled_at::date) so GetGamesOnDate queries can use
-            // the date-cast index rather than a full scheduled_at range scan.
-            migrationBuilder.Sql(
-                """
-                CREATE INDEX ix_scheduled_games_date
-                    ON scheduled_games (league_id, year, (scheduled_at::date));
-                """);
+            // Plain index on (league_id, year, scheduled_at). GetGamesOnDate queries
+            // filter with a range (>= date, < date+1 day) which this index covers.
+            // A functional (scheduled_at::date) expression index is not possible here
+            // because timestamptz::date is STABLE (timezone-dependent), not IMMUTABLE,
+            // and PostgreSQL rejects STABLE functions in index expressions (42P17).
+            migrationBuilder.CreateIndex(
+                name: "ix_scheduled_games_date",
+                table: "scheduled_games",
+                columns: new[] { "league_id", "year", "scheduled_at" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_scheduled_games_home_team",
@@ -128,8 +130,6 @@ namespace SeasonService.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.DropTable(
                 name: "outbox_messages");
-
-            migrationBuilder.Sql("DROP INDEX IF EXISTS ix_scheduled_games_date;");
 
             migrationBuilder.DropTable(
                 name: "scheduled_games");

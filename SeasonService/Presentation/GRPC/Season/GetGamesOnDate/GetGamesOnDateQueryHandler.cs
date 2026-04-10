@@ -13,8 +13,8 @@ public class GetGamesOnDateQueryHandler(ISeasonDbQueryContext _db)
     public async Task<ErrorOr<GetGamesOnDateResponse>> HandleAsync(
         GetGamesOnDateQuery query, CancellationToken cancellationToken = default)
     {
-        // Filter by a UTC-day window. The functional index ix_scheduled_games_date
-        // on (league_id, year, (scheduled_at::date)) covers this query on PostgreSQL.
+        // Filter by a UTC-day window. The ix_scheduled_games_date index
+        // on (league_id, year, scheduled_at) covers this range query.
         var dayStart = new DateTimeOffset(
             query.Date.Year, query.Date.Month, query.Date.Day, 0, 0, 0, TimeSpan.Zero);
         var dayEnd = dayStart.AddDays(1);

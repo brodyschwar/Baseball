@@ -43,10 +43,10 @@ public class ScheduledGameConfiguration : IEntityTypeConfiguration<ScheduledGame
         builder.HasIndex(g => g.StadiumId)
                .HasDatabaseName("ix_scheduled_games_stadium");
 
-        // GetGamesOnDate — functional index on scheduled_at::date is added via raw SQL in the migration
-        // because EF Core cannot express PostgreSQL cast expressions in HasIndex. The EF index below
-        // is a plain (league_id, year, scheduled_at) fallback usable by EF tooling; the migration's
-        // Up() method will drop it and replace it with the proper functional index.
+        // GetGamesOnDate uses a range filter (>= date, < date+1 day) so this plain index is
+        // sufficient. A functional (scheduled_at::date) expression index is not viable because
+        // timestamptz::date is STABLE (timezone-dependent), which PostgreSQL rejects in index
+        // expressions (error 42P17).
         builder.HasIndex(g => new { g.LeagueId, g.Year, g.ScheduledAt })
                .HasDatabaseName("ix_scheduled_games_date");
     }
