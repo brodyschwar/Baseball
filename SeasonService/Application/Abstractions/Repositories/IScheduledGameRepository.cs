@@ -1,10 +1,10 @@
 using ErrorOr;
-using SeasonService.Domain.ScheduledGame;
 using SeasonService.Domain.ValueObjects;
+using DomainGame = SeasonService.Domain.ScheduledGame.ScheduledGame;
 
 namespace SeasonService.Application.Abstractions.Repositories;
 
-public interface IScheduledGameRepository : IRepository<ScheduledGame, ScheduledGameId>
+public interface IScheduledGameRepository : IRepository<DomainGame, ScheduledGameId>
 {
     /// <summary>
     /// Returns true if at least one non-cancelled game exists in the season for the

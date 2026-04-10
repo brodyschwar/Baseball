@@ -1,10 +1,10 @@
 using ErrorOr;
-using SeasonService.Domain.Season;
 using SeasonService.Domain.ValueObjects;
+using DomainSeason = SeasonService.Domain.Season.Season;
 
 namespace SeasonService.Application.Abstractions.Repositories;
 
-public interface ISeasonRepository : IRepository<Season, SeasonId>
+public interface ISeasonRepository : IRepository<DomainSeason, SeasonId>
 {
     /// <summary>
     /// Returns true if a season exists for the given composite id without loading
