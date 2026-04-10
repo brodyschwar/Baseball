@@ -107,7 +107,8 @@ gRPC service: `baseball.team.v1.TeamQueryService`
 
 Returns the full team aggregate (all identity periods, aliases, external IDs).
 
-**gRPC method:** `/baseball.team.v1.TeamQueryService/GetTeamById`
+**gRPC:** `/baseball.team.v1.TeamQueryService/GetTeamById`
+**HTTP:** `GET /api/v1/teams/{team_id}`
 
 **Request:**
 ```json
@@ -125,7 +126,8 @@ Returns the full team aggregate (all identity periods, aliases, external IDs).
 
 Batch hydration.
 
-**gRPC method:** `/baseball.team.v1.TeamQueryService/GetTeamsByIds`
+**gRPC:** `/baseball.team.v1.TeamQueryService/GetTeamsByIds`
+**HTTP:** `GET /api/v1/teams/batch?team_ids=<guid>&team_ids=<guid>`
 
 **Request:**
 ```json
@@ -143,7 +145,8 @@ Batch hydration.
 
 Identity resolution — maps an external system ID to a canonical team record.
 
-**gRPC method:** `/baseball.team.v1.TeamQueryService/GetTeamByExternalId`
+**gRPC:** `/baseball.team.v1.TeamQueryService/GetTeamByExternalId`
+**HTTP:** `GET /api/v1/teams/by-external-id?source=<enum>&value=<string>`
 
 **Request:**
 ```json
@@ -164,7 +167,8 @@ Identity resolution — maps an external system ID to a canonical team record.
 
 Returns the single `TeamIdentityPeriod` active on a given date. This is the **primary read path** for historical consumers (Season Service, prediction models). Returns `NOT_FOUND` if the date precedes the franchise's founding period.
 
-**gRPC method:** `/baseball.team.v1.TeamQueryService/GetTeamIdentityOn`
+**gRPC:** `/baseball.team.v1.TeamQueryService/GetTeamIdentityOn`
+**HTTP:** `GET /api/v1/teams/{team_id}/identity-on?date.year=<int>&date.month=<int>&date.day=<int>`
 
 **Request:**
 ```json
@@ -185,7 +189,8 @@ Returns the single `TeamIdentityPeriod` active on a given date. This is the **pr
 
 Fuzzy name resolution against the alias ledger. Returns scored candidates; the caller decides the acceptance threshold. `as_of_date` restricts to teams with an identity active on that date.
 
-**gRPC method:** `/baseball.team.v1.TeamQueryService/ResolveTeamByName`
+**gRPC:** `/baseball.team.v1.TeamQueryService/ResolveTeamByName`
+**HTTP:** `GET /api/v1/teams/resolve?name=<string>&limit=<int>&as_of_date.year=<int>&as_of_date.month=<int>&as_of_date.day=<int>`
 
 **Request:**
 ```json
@@ -216,7 +221,8 @@ Fuzzy name resolution against the alias ledger. Returns scored candidates; the c
 
 Summary list of all teams. `as_of_date` filters to teams with an identity active on that date.
 
-**gRPC method:** `/baseball.team.v1.TeamQueryService/GetAllTeams`
+**gRPC:** `/baseball.team.v1.TeamQueryService/GetAllTeams`
+**HTTP:** `GET /api/v1/teams?as_of_date.year=<int>&as_of_date.month=<int>&as_of_date.day=<int>`
 
 **Request:**
 ```json
@@ -245,9 +251,10 @@ All commands require authentication.
 
 Creates a new team with its founding identity period. Returns the server-generated `team_id`.
 
-**gRPC method:** `/baseball.team.v1.TeamCommandService/RegisterTeam`
+**gRPC:** `/baseball.team.v1.TeamCommandService/RegisterTeam`
+**HTTP:** `POST /api/v1/teams`
 
-**Request:**
+**Request body:**
 ```json
 {
   "city": "Washington",
@@ -270,11 +277,12 @@ Creates a new team with its founding identity period. Returns the server-generat
 
 ### `ChangeTeamIdentity`
 
-Opens a new identity period on an existing team (relocation or rebrand). Closes the current open period at `effective_from - 1 day`.
+Opens a new identity period on an existing team (relocation or rebrand). Closes the current open period at `effective_from - 1 day`. Future-dated changes are allowed (teams pre-announce rebrands).
 
-**gRPC method:** `/baseball.team.v1.TeamCommandService/ChangeTeamIdentity`
+**gRPC:** `/baseball.team.v1.TeamCommandService/ChangeTeamIdentity`
+**HTTP:** `POST /api/v1/teams/{team_id}/identity`
 
-**Request:**
+**Request body:**
 ```json
 {
   "team_id": "string (GUID)",
@@ -295,9 +303,10 @@ Opens a new identity period on an existing team (relocation or rebrand). Closes 
 
 Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if already mapped.
 
-**gRPC method:** `/baseball.team.v1.TeamCommandService/AssignTeamExternalId`
+**gRPC:** `/baseball.team.v1.TeamCommandService/AssignTeamExternalId`
+**HTTP:** `POST /api/v1/teams/{team_id}/external-ids`
 
-**Request:**
+**Request body:**
 ```json
 {
   "team_id": "string (GUID)",
@@ -314,15 +323,10 @@ Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if a
 
 ### `RemoveTeamExternalId`
 
-**gRPC method:** `/baseball.team.v1.TeamCommandService/RemoveTeamExternalId`
+**gRPC:** `/baseball.team.v1.TeamCommandService/RemoveTeamExternalId`
+**HTTP:** `DELETE /api/v1/teams/{team_id}/external-ids/{source}`
 
-**Request:**
-```json
-{
-  "team_id": "string (GUID)",
-  "source": "TEAM_EXTERNAL_ID_SOURCE_RETROSHEET"
-}
-```
+The `{source}` path segment accepts the proto enum name (e.g. `TEAM_EXTERNAL_ID_SOURCE_RETROSHEET`) or its integer value.
 
 **Response:** `{}`
 
@@ -332,9 +336,10 @@ Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if a
 
 Adds a name alias for fuzzy resolution.
 
-**gRPC method:** `/baseball.team.v1.TeamCommandService/AddTeamAlias`
+**gRPC:** `/baseball.team.v1.TeamCommandService/AddTeamAlias`
+**HTTP:** `POST /api/v1/teams/{team_id}/aliases`
 
-**Request:**
+**Request body:**
 ```json
 {
   "team_id": "string (GUID)",
@@ -353,15 +358,8 @@ Adds a name alias for fuzzy resolution.
 
 ### `RemoveTeamAlias`
 
-**gRPC method:** `/baseball.team.v1.TeamCommandService/RemoveTeamAlias`
-
-**Request:**
-```json
-{
-  "team_id": "string (GUID)",
-  "alias_id": "string (GUID)"
-}
-```
+**gRPC:** `/baseball.team.v1.TeamCommandService/RemoveTeamAlias`
+**HTTP:** `DELETE /api/v1/teams/{team_id}/aliases/{alias_id}`
 
 **Response:** `{}`
 
@@ -371,14 +369,7 @@ Adds a name alias for fuzzy resolution.
 
 Marks an alias as the primary display name.
 
-**gRPC method:** `/baseball.team.v1.TeamCommandService/PromoteTeamAliasToPrimary`
-
-**Request:**
-```json
-{
-  "team_id": "string (GUID)",
-  "alias_id": "string (GUID)"
-}
-```
+**gRPC:** `/baseball.team.v1.TeamCommandService/PromoteTeamAliasToPrimary`
+**HTTP:** `POST /api/v1/teams/{team_id}/aliases/{alias_id}/promote`
 
 **Response:** `{}`

@@ -38,6 +38,12 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
             r.ErrorMessage,
             r.ProcessedAt));
 
+    public Task<List<Guid>> GetPendingAllOrNothingJobIdsAsync(CancellationToken ct) =>
+        ImportJobs.AsNoTracking()
+            .Where(j => j.Status == "Pending" && j.AllOrNothing)
+            .Select(j => j.Id)
+            .ToListAsync(ct);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ImportDbContext).Assembly);

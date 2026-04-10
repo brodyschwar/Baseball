@@ -113,7 +113,7 @@ Outfield distances in feet from home plate. `left_center` and `right_center` are
 ```
 `closed_on` is absent when the stadium is still active. `capacity` is absent when not recorded. `dimensions` is absent when not recorded.
 
-> **Note:** `capacity` and `dimensions` are `google.protobuf.Int32Value` / message wrapper fields. They appear as a plain number / object in JSON when set, or are absent entirely when not set.
+> **Note:** `capacity` is a `google.protobuf.Int32Value` wrapper field — it appears as a plain number in JSON when set, or is absent entirely when not set.
 
 ### `StadiumSummary` (lightweight)
 ```json
@@ -157,7 +157,8 @@ gRPC service: `baseball.stadium.v1.StadiumQueryService`
 
 Returns the full stadium aggregate.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumById`
+**gRPC:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumById`
+**HTTP:** `GET /api/v1/stadiums/{stadium_id}`
 
 **Request:**
 ```json
@@ -175,7 +176,8 @@ Returns the full stadium aggregate.
 
 Batch hydration for Season Service resolving multiple stadiums in a schedule.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumsByIds`
+**gRPC:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumsByIds`
+**HTTP:** `GET /api/v1/stadiums/batch?stadium_ids=<guid>&stadium_ids=<guid>`
 
 **Request:**
 ```json
@@ -193,7 +195,8 @@ Batch hydration for Season Service resolving multiple stadiums in a schedule.
 
 Identity resolution. Returns the `stadium_id` GUID only — not the full aggregate.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumByExternalId`
+**gRPC:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumByExternalId`
+**HTTP:** `GET /api/v1/stadiums/by-external-id?source=<enum>&value=<string>`
 
 **Request:**
 ```json
@@ -214,7 +217,8 @@ Identity resolution. Returns the `stadium_id` GUID only — not the full aggrega
 
 **Hot path for Season Service validation.** Returns a boolean — does not load the full aggregate. A stadium is active if the date is `>= opened_on` and `< closed_on` (or `closed_on` is absent).
 
-**gRPC method:** `/baseball.stadium.v1.StadiumQueryService/WasStadiumActiveOn`
+**gRPC:** `/baseball.stadium.v1.StadiumQueryService/WasStadiumActiveOn`
+**HTTP:** `GET /api/v1/stadiums/{stadium_id}/active-on?date.year=<int>&date.month=<int>&date.day=<int>`
 
 **Request:**
 ```json
@@ -235,7 +239,8 @@ Identity resolution. Returns the `stadium_id` GUID only — not the full aggrega
 
 Summary list. Defaults to active-only; set `include_closed_stadiums: true` to include closed parks.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumQueryService/GetAllStadiums`
+**gRPC:** `/baseball.stadium.v1.StadiumQueryService/GetAllStadiums`
+**HTTP:** `GET /api/v1/stadiums?include_closed_stadiums=<bool>`
 
 **Request:**
 ```json
@@ -255,7 +260,8 @@ Returns the stadium's physical attributes if it was active on the given date. Re
 
 > **Note:** The service does not yet track intra-lifetime attribute history. The current attribute record is returned for any date within the stadium's operational period. Point-in-time reconstruction can be done externally via the `StadiumAttributesUpdated` event stream until temporal tracking is added.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumAttributesOn`
+**gRPC:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumAttributesOn`
+**HTTP:** `GET /api/v1/stadiums/{stadium_id}/attributes-on?date.year=<int>&date.month=<int>&date.day=<int>`
 
 **Request:**
 ```json
@@ -282,11 +288,12 @@ All commands require authentication.
 
 ### `RegisterStadium`
 
-Creates a new stadium. Returns the server-generated `stadium_id`.
+Creates a new stadium. Returns the server-generated `stadium_id`. Immutable fields (`location`, `opened_on`, `type`, `orientation`, `elevation`) cannot be changed after registration.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumCommandService/RegisterStadium`
+**gRPC:** `/baseball.stadium.v1.StadiumCommandService/RegisterStadium`
+**HTTP:** `POST /api/v1/stadiums`
 
-**Request:**
+**Request body:**
 ```json
 {
   "name": "Coors Field",
@@ -320,11 +327,12 @@ Creates a new stadium. Returns the server-generated `stadium_id`.
 
 ### `UpdateStadiumAttributes`
 
-Updates mutable attributes. Absent fields mean "no change". Use `clear_capacity: true` or `clear_dimensions: true` to explicitly null those values.
+Updates mutable attributes (`name`, `playing_surface`, `capacity`, `dimensions`). Absent fields mean "no change". Use `clear_capacity: true` or `clear_dimensions: true` to explicitly null those values. Immutable fields (`location`, `type`, `orientation`, `elevation`) are not accepted.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumCommandService/UpdateStadiumAttributes`
+**gRPC:** `/baseball.stadium.v1.StadiumCommandService/UpdateStadiumAttributes`
+**HTTP:** `PATCH /api/v1/stadiums/{stadium_id}`
 
-**Request:**
+**Request body:**
 ```json
 {
   "stadium_id": "string (GUID)",
@@ -337,7 +345,7 @@ Updates mutable attributes. Absent fields mean "no change". Use `clear_capacity:
 }
 ```
 
-All fields except `stadium_id` are optional. `name` uses `google.protobuf.StringValue` — absent = no change.
+All fields except `stadium_id` are optional. `name` uses `google.protobuf.StringValue` — absent in JSON = no change.
 
 **Response:** `{}`
 
@@ -347,9 +355,10 @@ All fields except `stadium_id` are optional. `name` uses `google.protobuf.String
 
 Marks a stadium as closed. `closed_on` must be after `opened_on`.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumCommandService/CloseStadium`
+**gRPC:** `/baseball.stadium.v1.StadiumCommandService/CloseStadium`
+**HTTP:** `POST /api/v1/stadiums/{stadium_id}/close`
 
-**Request:**
+**Request body:**
 ```json
 {
   "stadium_id": "string (GUID)",
@@ -365,9 +374,10 @@ Marks a stadium as closed. `closed_on` must be after `opened_on`.
 
 Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if already mapped.
 
-**gRPC method:** `/baseball.stadium.v1.StadiumCommandService/AssignStadiumExternalId`
+**gRPC:** `/baseball.stadium.v1.StadiumCommandService/AssignStadiumExternalId`
+**HTTP:** `POST /api/v1/stadiums/{stadium_id}/external-ids`
 
-**Request:**
+**Request body:**
 ```json
 {
   "stadium_id": "string (GUID)",
@@ -382,14 +392,9 @@ Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if a
 
 ### `RemoveStadiumExternalId`
 
-**gRPC method:** `/baseball.stadium.v1.StadiumCommandService/RemoveStadiumExternalId`
+**gRPC:** `/baseball.stadium.v1.StadiumCommandService/RemoveStadiumExternalId`
+**HTTP:** `DELETE /api/v1/stadiums/{stadium_id}/external-ids/{source}`
 
-**Request:**
-```json
-{
-  "stadium_id": "string (GUID)",
-  "source": "STADIUM_EXTERNAL_ID_SOURCE_RETROSHEET"
-}
-```
+The `{source}` path segment accepts the proto enum name (e.g. `STADIUM_EXTERNAL_ID_SOURCE_RETROSHEET`) or its integer value.
 
 **Response:** `{}`

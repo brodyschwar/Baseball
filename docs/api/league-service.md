@@ -4,7 +4,7 @@
 **gRPC package:** `baseball.league.v1`
 **Local port (Docker):** `localhost:5065`
 
-Owns the canonical league identity and its hierarchical structure: leagues contain conferences which contain divisions. League structure is versioned using temporal periods — callers can query the structure that was in effect on any historical date. This is important for backtesting prediction models against the correct alignment.
+Owns the canonical league identity and its hierarchical structure: leagues contain conferences which contain divisions. League structure is versioned using temporal periods (`LeagueStructure`) — callers can query the structure that was in effect on any historical date. This is important for backtesting prediction models against the correct alignment.
 
 ---
 
@@ -108,7 +108,8 @@ gRPC service: `baseball.league.v1.LeagueQueryService`
 
 Returns the full league aggregate: all structural periods with their conferences and divisions.
 
-**gRPC method:** `/baseball.league.v1.LeagueQueryService/GetLeagueById`
+**gRPC:** `/baseball.league.v1.LeagueQueryService/GetLeagueById`
+**HTTP:** `GET /api/v1/leagues/{league_id}`
 
 **Request:**
 ```json
@@ -126,7 +127,8 @@ Returns the full league aggregate: all structural periods with their conferences
 
 Identity resolution. Returns the `league_id` GUID only — not the full aggregate.
 
-**gRPC method:** `/baseball.league.v1.LeagueQueryService/GetLeagueByExternalId`
+**gRPC:** `/baseball.league.v1.LeagueQueryService/GetLeagueByExternalId`
+**HTTP:** `GET /api/v1/leagues/by-external-id?source=<enum>&value=<string>`
 
 **Request:**
 ```json
@@ -147,7 +149,8 @@ Identity resolution. Returns the `league_id` GUID only — not the full aggregat
 
 **Hot read path for Season Service.** Returns the single `LeagueStructure` active on the given date — the conferences and divisions in effect on that day. Returns `NOT_FOUND` if no structure was active on that date.
 
-**gRPC method:** `/baseball.league.v1.LeagueQueryService/GetLeagueStructureOn`
+**gRPC:** `/baseball.league.v1.LeagueQueryService/GetLeagueStructureOn`
+**HTTP:** `GET /api/v1/leagues/{league_id}/structure-on?date.year=<int>&date.month=<int>&date.day=<int>`
 
 **Request:**
 ```json
@@ -168,7 +171,8 @@ Identity resolution. Returns the `league_id` GUID only — not the full aggregat
 
 Summary list of all leagues. Suitable for dropdowns and admin UIs.
 
-**gRPC method:** `/baseball.league.v1.LeagueQueryService/GetAllLeagues`
+**gRPC:** `/baseball.league.v1.LeagueQueryService/GetAllLeagues`
+**HTTP:** `GET /api/v1/leagues`
 
 **Request:** `{}`
 
@@ -181,9 +185,10 @@ Summary list of all leagues. Suitable for dropdowns and admin UIs.
 
 ### `GetDivisionById`
 
-Lookup a single division by ID and get its full hierarchy context (conference, structure, league). Used by the Season Service when validating team-to-division assignment.
+Lookup a single division by ID and get its full hierarchy context (conference, structure, league). Used by the Season Service when validating team-to-division assignment. Lives at a top-level path because callers hold a `division_id` without knowing the parent league.
 
-**gRPC method:** `/baseball.league.v1.LeagueQueryService/GetDivisionById`
+**gRPC:** `/baseball.league.v1.LeagueQueryService/GetDivisionById`
+**HTTP:** `GET /api/v1/divisions/{division_id}`
 
 **Request:**
 ```json
@@ -209,9 +214,10 @@ All commands require authentication.
 
 Creates a new league. Returns the server-generated `league_id`. Does **not** create any structure — call `AddLeagueStructure` next to define the initial conference/division layout.
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/RegisterLeague`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/RegisterLeague`
+**HTTP:** `POST /api/v1/leagues`
 
-**Request:**
+**Request body:**
 ```json
 {
   "name": "American League",
@@ -234,9 +240,10 @@ Creates a new league. Returns the server-generated `league_id`. Does **not** cre
 
 Opens a new structural period. Requires any previous active structure to be deactivated first — only one open structure is allowed at a time. Returns the server-generated `structure_id`.
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/AddLeagueStructure`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/AddLeagueStructure`
+**HTTP:** `POST /api/v1/leagues/{league_id}/structures`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -255,9 +262,10 @@ Opens a new structural period. Requires any previous active structure to be deac
 
 Closes an active structure by setting its `effective_to` date.
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/DeactivateLeagueStructure`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/DeactivateLeagueStructure`
+**HTTP:** `POST /api/v1/leagues/{league_id}/structures/{structure_id}/deactivate`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -274,9 +282,10 @@ Closes an active structure by setting its `effective_to` date.
 
 Adds a conference to an existing structure. Returns the server-generated `conference_id`.
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/AddConference`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/AddConference`
+**HTTP:** `POST /api/v1/leagues/{league_id}/structures/{structure_id}/conferences`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -296,9 +305,10 @@ Adds a conference to an existing structure. Returns the server-generated `confer
 
 Adds a division to a conference within a structure. Returns the server-generated `division_id`.
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/AddDivision`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/AddDivision`
+**HTTP:** `POST /api/v1/leagues/{league_id}/structures/{structure_id}/conferences/{conference_id}/divisions`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -317,9 +327,10 @@ Adds a division to a conference within a structure. Returns the server-generated
 
 ### `RenameLeague`
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/RenameLeague`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/RenameLeague`
+**HTTP:** `PATCH /api/v1/leagues/{league_id}`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -333,9 +344,10 @@ Adds a division to a conference within a structure. Returns the server-generated
 
 ### `RenameConference`
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/RenameConference`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/RenameConference`
+**HTTP:** `PATCH /api/v1/leagues/{league_id}/structures/conferences/{conference_id}`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -350,9 +362,10 @@ Adds a division to a conference within a structure. Returns the server-generated
 
 ### `RenameDivision`
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/RenameDivision`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/RenameDivision`
+**HTTP:** `PATCH /api/v1/leagues/{league_id}/structures/divisions/{division_id}`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -369,9 +382,10 @@ Adds a division to a conference within a structure. Returns the server-generated
 
 Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if already mapped.
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/AssignLeagueExternalId`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/AssignLeagueExternalId`
+**HTTP:** `POST /api/v1/leagues/{league_id}/external-ids`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -386,14 +400,9 @@ Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if a
 
 ### `RemoveLeagueExternalId`
 
-**gRPC method:** `/baseball.league.v1.LeagueCommandService/RemoveLeagueExternalId`
+**gRPC:** `/baseball.league.v1.LeagueCommandService/RemoveLeagueExternalId`
+**HTTP:** `DELETE /api/v1/leagues/{league_id}/external-ids/{source}`
 
-**Request:**
-```json
-{
-  "league_id": "string (GUID)",
-  "source": "LEAGUE_EXTERNAL_ID_SOURCE_RETROSHEET"
-}
-```
+The `{source}` path segment accepts the proto enum name (e.g. `LEAGUE_EXTERNAL_ID_SOURCE_RETROSHEET`) or its integer value.
 
 **Response:** `{}`

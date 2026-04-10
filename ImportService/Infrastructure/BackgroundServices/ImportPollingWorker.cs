@@ -3,7 +3,6 @@ using ImportService.Application.Abstractions.Importing;
 using ImportService.Application.Abstractions.Repositories;
 using ImportService.Domain.ImportRow;
 using ImportService.Domain.ValueObjects;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -70,10 +69,7 @@ public sealed class ImportPollingWorker(
         var timeProvider      = sp.GetRequiredService<TimeProvider>();
 
         // Phase 1 — All-or-nothing validation pass
-        var pendingAoNJobIds = await queryContext.ImportJobs
-            .Where(j => j.Status == "Pending" && j.AllOrNothing)
-            .Select(j => j.Id)
-            .ToListAsync(ct);
+        var pendingAoNJobIds = await queryContext.GetPendingAllOrNothingJobIdsAsync(ct);
 
         foreach (var rawId in pendingAoNJobIds)
         {

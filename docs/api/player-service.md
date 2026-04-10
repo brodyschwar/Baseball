@@ -132,7 +132,8 @@ gRPC service: `baseball.player.v1.PlayerQueryService`
 
 Returns the full player aggregate.
 
-**gRPC method:** `/baseball.player.v1.PlayerQueryService/GetPlayerById`
+**gRPC:** `/baseball.player.v1.PlayerQueryService/GetPlayerById`
+**HTTP:** `GET /api/v1/players/{player_id}`
 
 **Request:**
 ```json
@@ -150,7 +151,8 @@ Returns the full player aggregate.
 
 Batch hydration for loading many players in one call.
 
-**gRPC method:** `/baseball.player.v1.PlayerQueryService/GetPlayersByIds`
+**gRPC:** `/baseball.player.v1.PlayerQueryService/GetPlayersByIds`
+**HTTP:** `GET /api/v1/players/batch?player_ids=<guid>&player_ids=<guid>`
 
 **Request:**
 ```json
@@ -168,7 +170,8 @@ Batch hydration for loading many players in one call.
 
 Identity resolution — maps an external system ID to a canonical player record.
 
-**gRPC method:** `/baseball.player.v1.PlayerQueryService/GetPlayerByExternalId`
+**gRPC:** `/baseball.player.v1.PlayerQueryService/GetPlayerByExternalId`
+**HTTP:** `GET /api/v1/players/by-external-id?source=<enum>&value=<string>`
 
 **Request:**
 ```json
@@ -189,7 +192,8 @@ Identity resolution — maps an external system ID to a canonical player record.
 
 Fuzzy name resolution via trigram similarity against the alias ledger. Returns scored candidates; the caller decides the acceptance threshold. `date_of_birth_hint` narrows the search when multiple players share a name.
 
-**gRPC method:** `/baseball.player.v1.PlayerQueryService/ResolvePlayerByName`
+**gRPC:** `/baseball.player.v1.PlayerQueryService/ResolvePlayerByName`
+**HTTP:** `GET /api/v1/players/resolve?name=<string>&limit=<int>&date_of_birth_hint.year=<int>&date_of_birth_hint.month=<int>&date_of_birth_hint.day=<int>`
 
 **Request:**
 ```json
@@ -220,7 +224,8 @@ Fuzzy name resolution via trigram similarity against the alias ledger. Returns s
 
 Returns whether the player had `PLAYER_STATUS_ACTIVE` on a given date.
 
-**gRPC method:** `/baseball.player.v1.PlayerQueryService/WasPlayerActiveOn`
+**gRPC:** `/baseball.player.v1.PlayerQueryService/WasPlayerActiveOn`
+**HTTP:** `GET /api/v1/players/{player_id}/active-on?date.year=<int>&date.month=<int>&date.day=<int>`
 
 **Request:**
 ```json
@@ -244,7 +249,8 @@ Returns whether the player had `PLAYER_STATUS_ACTIVE` on a given date.
 
 Returns all `PlayerStatusPeriod` records for a player in chronological order.
 
-**gRPC method:** `/baseball.player.v1.PlayerQueryService/GetPlayerStatusHistory`
+**gRPC:** `/baseball.player.v1.PlayerQueryService/GetPlayerStatusHistory`
+**HTTP:** `GET /api/v1/players/{player_id}/status-history`
 
 **Request:**
 ```json
@@ -270,9 +276,10 @@ All commands require authentication.
 
 Creates a new player. Returns the server-generated `player_id`.
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/RegisterPlayer`
+**gRPC:** `/baseball.player.v1.PlayerCommandService/RegisterPlayer`
+**HTTP:** `POST /api/v1/players`
 
-**Request:**
+**Request body:**
 ```json
 {
   "full_name": { "first": "Juan", "last": "Soto" },
@@ -298,11 +305,12 @@ Creates a new player. Returns the server-generated `player_id`.
 
 ### `UpdatePlayerCoreAttributes`
 
-Corrects mutable attributes (name, height, debut date, birth city). All fields replace the current value.
+Corrects mutable attributes (name, height, debut date, birth city). All fields replace the current value. `BattingHandedness` and `ThrowingHandedness` are immutable after registration.
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/UpdatePlayerCoreAttributes`
+**gRPC:** `/baseball.player.v1.PlayerCommandService/UpdatePlayerCoreAttributes`
+**HTTP:** `PUT /api/v1/players/{player_id}`
 
-**Request:**
+**Request body:**
 ```json
 {
   "player_id": "string (GUID)",
@@ -321,9 +329,10 @@ Corrects mutable attributes (name, height, debut date, birth city). All fields r
 
 Attaches an external system ID to a player. One ID per source; returns `ALREADY_EXISTS` if the source is already mapped.
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/AssignPlayerExternalId`
+**gRPC:** `/baseball.player.v1.PlayerCommandService/AssignPlayerExternalId`
+**HTTP:** `POST /api/v1/players/{player_id}/external-ids`
 
-**Request:**
+**Request body:**
 ```json
 {
   "player_id": "string (GUID)",
@@ -340,15 +349,10 @@ Attaches an external system ID to a player. One ID per source; returns `ALREADY_
 
 ### `RemovePlayerExternalId`
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/RemovePlayerExternalId`
+**gRPC:** `/baseball.player.v1.PlayerCommandService/RemovePlayerExternalId`
+**HTTP:** `DELETE /api/v1/players/{player_id}/external-ids/{source}`
 
-**Request:**
-```json
-{
-  "player_id": "string (GUID)",
-  "source": "PLAYER_EXTERNAL_ID_SOURCE_RETROSHEET"
-}
-```
+The `{source}` path segment accepts the proto enum name (e.g. `PLAYER_EXTERNAL_ID_SOURCE_RETROSHEET`) or its integer value.
 
 **Response:** `{}`
 
@@ -358,9 +362,10 @@ Attaches an external system ID to a player. One ID per source; returns `ALREADY_
 
 Adds a name alias to the player's alias ledger for fuzzy resolution.
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/AddPlayerAlias`
+**gRPC:** `/baseball.player.v1.PlayerCommandService/AddPlayerAlias`
+**HTTP:** `POST /api/v1/players/{player_id}/aliases`
 
-**Request:**
+**Request body:**
 ```json
 {
   "player_id": "string (GUID)",
@@ -379,15 +384,8 @@ Adds a name alias to the player's alias ledger for fuzzy resolution.
 
 ### `RemovePlayerAlias`
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/RemovePlayerAlias`
-
-**Request:**
-```json
-{
-  "player_id": "string (GUID)",
-  "alias_id": "string (GUID)"
-}
-```
+**gRPC:** `/baseball.player.v1.PlayerCommandService/RemovePlayerAlias`
+**HTTP:** `DELETE /api/v1/players/{player_id}/aliases/{alias_id}`
 
 **Response:** `{}`
 
@@ -397,15 +395,8 @@ Adds a name alias to the player's alias ledger for fuzzy resolution.
 
 Marks an alias as the primary display name for this player.
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/PromotePlayerAliasToPrimary`
-
-**Request:**
-```json
-{
-  "player_id": "string (GUID)",
-  "alias_id": "string (GUID)"
-}
-```
+**gRPC:** `/baseball.player.v1.PlayerCommandService/PromotePlayerAliasToPrimary`
+**HTTP:** `POST /api/v1/players/{player_id}/aliases/{alias_id}/promote`
 
 **Response:** `{}`
 
@@ -415,9 +406,10 @@ Marks an alias as the primary display name for this player.
 
 Opens a new `PlayerStatusPeriod` with the given status and `effective_from` date. Closes the current open period at `effective_from - 1 day`. Historical back-dating is allowed; future-dating is **not** (a player cannot be declared retired before it happens).
 
-**gRPC method:** `/baseball.player.v1.PlayerCommandService/ChangePlayerStatus`
+**gRPC:** `/baseball.player.v1.PlayerCommandService/ChangePlayerStatus`
+**HTTP:** `POST /api/v1/players/{player_id}/status`
 
-**Request:**
+**Request body:**
 ```json
 {
   "player_id": "string (GUID)",

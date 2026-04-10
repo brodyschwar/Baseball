@@ -4,7 +4,7 @@
 **gRPC package:** `baseball.season.v1`
 **Local port (Docker):** `localhost:5066`
 
-Owns the season-level view: the set of teams participating in a season and their league/division alignment (`TeamSeason`), plus the full schedule of games (`ScheduledGame`). Seasons are identified by a composite key `(league_id, year)` — there is no standalone GUID for a season.
+Owns the season-level view: the set of teams participating in a season and their league/division alignment (`TeamSeason`), plus the full schedule of games (`ScheduledGame`). Seasons are identified by a composite key `(league_id, year)` — there is no standalone GUID for a season. This composite key appears as path segments in all season-scoped HTTP URLs.
 
 The Season Service depends on League, Team, and Stadium services for validation at write time (cross-service gRPC calls inside command handlers). It stores their IDs as plain GUID references — no FK joins across service boundaries.
 
@@ -92,7 +92,8 @@ gRPC service: `baseball.season.v1.SeasonQueryService`
 
 Returns season metadata and all `TeamSeason` records (team-to-division alignment). Does **not** include the game schedule.
 
-**gRPC method:** `/baseball.season.v1.SeasonQueryService/GetSeason`
+**gRPC:** `/baseball.season.v1.SeasonQueryService/GetSeason`
+**HTTP:** `GET /api/v1/seasons/{league_id}/{year}`
 
 **Request:**
 ```json
@@ -113,7 +114,8 @@ Returns season metadata and all `TeamSeason` records (team-to-division alignment
 
 Returns all `ScheduledGame` records for a season. `game_type_filter` narrows by type; `GAME_TYPE_UNSPECIFIED` returns all types.
 
-**gRPC method:** `/baseball.season.v1.SeasonQueryService/GetSeasonSchedule`
+**gRPC:** `/baseball.season.v1.SeasonQueryService/GetSeasonSchedule`
+**HTTP:** `GET /api/v1/seasons/{league_id}/{year}/schedule?game_type_filter=<enum>`
 
 **Request:**
 ```json
@@ -135,7 +137,8 @@ Returns all `ScheduledGame` records for a season. `game_type_filter` narrows by 
 
 Returns a single team's division/conference assignment for the season plus their full game slate (home and away).
 
-**gRPC method:** `/baseball.season.v1.SeasonQueryService/GetTeamSeason`
+**gRPC:** `/baseball.season.v1.SeasonQueryService/GetTeamSeason`
+**HTTP:** `GET /api/v1/seasons/{league_id}/{year}/teams/{team_id}`
 
 **Request:**
 ```json
@@ -160,7 +163,8 @@ Returns a single team's division/conference assignment for the season plus their
 
 Returns a team's games (home + away) for a season. `game_type_filter` narrows by type; `GAME_TYPE_UNSPECIFIED` returns all types.
 
-**gRPC method:** `/baseball.season.v1.SeasonQueryService/GetTeamSchedule`
+**gRPC:** `/baseball.season.v1.SeasonQueryService/GetTeamSchedule`
+**HTTP:** `GET /api/v1/seasons/{league_id}/{year}/teams/{team_id}/schedule?game_type_filter=<enum>`
 
 **Request:**
 ```json
@@ -181,9 +185,10 @@ Returns a team's games (home + away) for a season. `game_type_filter` narrows by
 
 ### `GetScheduledGame`
 
-Single game lookup.
+Single game lookup. Lives at a top-level path because callers hold a `scheduled_game_id` without knowing the parent season.
 
-**gRPC method:** `/baseball.season.v1.SeasonQueryService/GetScheduledGame`
+**gRPC:** `/baseball.season.v1.SeasonQueryService/GetScheduledGame`
+**HTTP:** `GET /api/v1/games/{scheduled_game_id}`
 
 **Request:**
 ```json
@@ -201,7 +206,8 @@ Single game lookup.
 
 Returns all games scheduled on a specific calendar date for a league-season.
 
-**gRPC method:** `/baseball.season.v1.SeasonQueryService/GetGamesOnDate`
+**gRPC:** `/baseball.season.v1.SeasonQueryService/GetGamesOnDate`
+**HTTP:** `GET /api/v1/seasons/{league_id}/{year}/games-on-date?date.year=<int>&date.month=<int>&date.day=<int>`
 
 **Request:**
 ```json
@@ -223,7 +229,8 @@ Returns all games scheduled on a specific calendar date for a league-season.
 
 Returns the highest year in seasons where at least one game exists for the given league. `found: false` when no seasons exist.
 
-**gRPC method:** `/baseball.season.v1.SeasonQueryService/GetMostRecentSeason`
+**gRPC:** `/baseball.season.v1.SeasonQueryService/GetMostRecentSeason`
+**HTTP:** `GET /api/v1/seasons/{league_id}/most-recent`
 
 **Request:**
 ```json
@@ -247,8 +254,8 @@ gRPC service: `baseball.season.v1.SeasonCommandService`
 All commands require authentication. Write commands perform cross-service validation:
 
 - `CreateSeason` — validates the league exists via LeagueService
-- `AddTeamToSeason` — validates the team exists via TeamService; validates the division is active in this league on the season's opening day via LeagueService
-- `ScheduleGame` — validates the stadium was active on the game date via StadiumService
+- `AddTeamToSeason` — validates the team exists via TeamService; validates the division is active in this league via LeagueService
+- `ScheduleGame` / `RescheduleGame` — validates the stadium was active on the game date via StadiumService
 
 ---
 
@@ -256,9 +263,10 @@ All commands require authentication. Write commands perform cross-service valida
 
 Creates a new season for a league-year pair. Fails with `INVALID_ARGUMENT` if the league does not exist. Fails with `ALREADY_EXISTS` if the season already exists.
 
-**gRPC method:** `/baseball.season.v1.SeasonCommandService/CreateSeason`
+**gRPC:** `/baseball.season.v1.SeasonCommandService/CreateSeason`
+**HTTP:** `POST /api/v1/seasons`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -272,11 +280,12 @@ Creates a new season for a league-year pair. Fails with `INVALID_ARGUMENT` if th
 
 ### `AddTeamToSeason`
 
-Enrolls a team in a season with a division assignment. Both the team and the division must exist. The division must belong to the correct league.
+Enrolls a team in a season with a division assignment. Both the team and the division must exist. The division must belong to the correct league. `conference_id` is derived server-side from the division lookup.
 
-**gRPC method:** `/baseball.season.v1.SeasonCommandService/AddTeamToSeason`
+**gRPC:** `/baseball.season.v1.SeasonCommandService/AddTeamToSeason`
+**HTTP:** `POST /api/v1/seasons/{league_id}/{year}/teams`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -285,7 +294,6 @@ Enrolls a team in a season with a division assignment. Both the team and the div
   "division_id": "string (GUID)"
 }
 ```
-`conference_id` is derived server-side from the division lookup.
 
 **Response:** `{}`
 
@@ -293,18 +301,10 @@ Enrolls a team in a season with a division assignment. Both the team and the div
 
 ### `RemoveTeamFromSeason`
 
-Removes a team's enrollment. Fails with `INVALID_ARGUMENT` if the team has any scheduled games in this season (games must be cancelled first).
+Removes a team's enrollment. Fails with `INVALID_ARGUMENT` if the team has any scheduled (non-cancelled) games in this season — cancel those games first.
 
-**gRPC method:** `/baseball.season.v1.SeasonCommandService/RemoveTeamFromSeason`
-
-**Request:**
-```json
-{
-  "league_id": "string (GUID)",
-  "year": 2024,
-  "team_id": "string (GUID)"
-}
-```
+**gRPC:** `/baseball.season.v1.SeasonCommandService/RemoveTeamFromSeason`
+**HTTP:** `DELETE /api/v1/seasons/{league_id}/{year}/teams/{team_id}`
 
 **Response:** `{}`
 
@@ -314,9 +314,10 @@ Removes a team's enrollment. Fails with `INVALID_ARGUMENT` if the team has any s
 
 Creates a new scheduled game slot. Both teams must already be enrolled in the season via `AddTeamToSeason`. Home and away teams must be different. The stadium must have been active on the `scheduled_at` date. Returns the server-generated `scheduled_game_id`.
 
-**gRPC method:** `/baseball.season.v1.SeasonCommandService/ScheduleGame`
+**gRPC:** `/baseball.season.v1.SeasonCommandService/ScheduleGame`
+**HTTP:** `POST /api/v1/seasons/{league_id}/{year}/games`
 
-**Request:**
+**Request body:**
 ```json
 {
   "league_id": "string (GUID)",
@@ -338,11 +339,12 @@ Creates a new scheduled game slot. Both teams must already be enrolled in the se
 
 ### `RescheduleGame`
 
-Updates the date/time of an existing scheduled game.
+Updates the date/time of an existing scheduled game. Validates the stadium is active on the new date.
 
-**gRPC method:** `/baseball.season.v1.SeasonCommandService/RescheduleGame`
+**gRPC:** `/baseball.season.v1.SeasonCommandService/RescheduleGame`
+**HTTP:** `POST /api/v1/games/{scheduled_game_id}/reschedule`
 
-**Request:**
+**Request body:**
 ```json
 {
   "scheduled_game_id": "string (GUID)",
@@ -358,12 +360,10 @@ Updates the date/time of an existing scheduled game.
 
 Marks a game as `GAME_STATUS_CANCELLED` — it will not be replayed.
 
-**gRPC method:** `/baseball.season.v1.SeasonCommandService/CancelGame`
+**gRPC:** `/baseball.season.v1.SeasonCommandService/CancelGame`
+**HTTP:** `POST /api/v1/games/{scheduled_game_id}/cancel`
 
-**Request:**
-```json
-{ "scheduled_game_id": "string (GUID)" }
-```
+No request body needed — `scheduled_game_id` is the entire payload and lives in the path.
 
 **Response:** `{}`
 
@@ -373,11 +373,9 @@ Marks a game as `GAME_STATUS_CANCELLED` — it will not be replayed.
 
 Marks a game as `GAME_STATUS_POSTPONED` — it is to be rescheduled. Use `RescheduleGame` to assign a new date/time once known.
 
-**gRPC method:** `/baseball.season.v1.SeasonCommandService/PostponeGame`
+**gRPC:** `/baseball.season.v1.SeasonCommandService/PostponeGame`
+**HTTP:** `POST /api/v1/games/{scheduled_game_id}/postpone`
 
-**Request:**
-```json
-{ "scheduled_game_id": "string (GUID)" }
-```
+No request body needed — `scheduled_game_id` is the entire payload and lives in the path.
 
 **Response:** `{}`

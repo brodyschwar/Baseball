@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.AddPresentation();
+builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
@@ -22,5 +23,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.MapPresentation();
+app.MapOpenApi();
 
 app.Run();

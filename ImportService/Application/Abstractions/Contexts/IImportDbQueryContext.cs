@@ -11,4 +11,11 @@ public interface IImportDbQueryContext
 {
     IQueryable<ImportJobDto> ImportJobs { get; }
     IQueryable<ImportRowDto> ImportRows { get; }
+
+    /// <summary>
+    /// Returns IDs of all jobs where Status = "Pending" and AllOrNothing = true.
+    /// Exposes a filtered query against the raw persistence model so EF Core can
+    /// translate the predicate without having to push it through a constructor projection.
+    /// </summary>
+    Task<List<Guid>> GetPendingAllOrNothingJobIdsAsync(CancellationToken ct);
 }

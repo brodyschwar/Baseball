@@ -24,7 +24,9 @@ public static class DependencyInjection
     public static IServiceCollection AddPresentation(this IServiceCollection services)
     {
         services.AddSingleton<ExceptionMappingInterceptor>();
-        services.AddGrpc(options => options.Interceptors.Add<ExceptionMappingInterceptor>());
+        services.AddGrpc(options => options.Interceptors.Add<ExceptionMappingInterceptor>())
+                .AddJsonTranscoding();
+        services.AddGrpcReflection();
 
         RegisterTranslators(services);
         RegisterValidators(services);
@@ -37,6 +39,7 @@ public static class DependencyInjection
     {
         app.MapGrpcService<StadiumCommandGrpcService>();
         app.MapGrpcService<StadiumQueryGrpcService>();
+        app.MapGrpcReflectionService();
         return app;
     }
 

@@ -1,8 +1,12 @@
 # Baseball API Reference
 
-This directory documents the gRPC API surface for each Baseball reference-data service. It is the primary context document for frontend agents building against these services.
+This directory documents the API surface for each Baseball reference-data service. It is the primary context document for frontend agents building against these services.
 
-Each service exposes a **single port** that serves native gRPC (HTTP/2) today. HTTP/JSON transcoding via `google.api.http` annotations is planned — once added, the same port will also accept REST/JSON requests and this document will be updated with URL paths.
+Each service exposes a **single port** that serves both:
+- **Native gRPC** (HTTP/2, binary protobuf) — use a generated gRPC client
+- **HTTP/JSON transcoding** — plain REST/JSON on the same port, enabled via `google.api.http` annotations and `Microsoft.AspNetCore.Grpc.JsonTranscoding`
+
+No gateway or proxy is required. Both protocols share the same port.
 
 ---
 
@@ -20,7 +24,20 @@ Proto files live in the companion repository at `/Users/brodyschwartz/RiderProje
 
 ---
 
-## Calling gRPC methods
+## Calling via HTTP/JSON
+
+Set `Content-Type: application/json` and `Accept: application/json`. The base URL for every service is `http://localhost:<port>`.
+
+Example:
+
+```
+GET http://localhost:5062/api/v1/players/3fa85f64-5717-4562-b3fc-2c963f66afa6
+Accept: application/json
+```
+
+---
+
+## Calling via gRPC
 
 gRPC method names follow the pattern:
 
@@ -34,7 +51,7 @@ Example for player lookup:
 /baseball.player.v1.PlayerQueryService/GetPlayerById
 ```
 
-Each service has two gRPC services: a **QueryService** (reads) and a **CommandService** (writes). Write commands require authentication.
+Each service has two gRPC services: a **QueryService** (reads) and a **CommandService** (writes).
 
 ---
 
@@ -44,11 +61,17 @@ Each service has two gRPC services: a **QueryService** (reads) and a **CommandSe
 
 All date-only fields use a shared `Date` message — **not** an ISO-8601 string. Month and day are 1-based.
 
+**In a JSON body:**
 ```json
 { "year": 2024, "month": 4, "day": 5 }
 ```
 
-For year-only hints (e.g. `date_of_birth_hint`), send `month: 0, day: 0`.
+**As HTTP query parameters** (nested message fields use dot notation):
+```
+?date.year=2024&date.month=4&date.day=5
+```
+
+For year-only hints (e.g. `date_of_birth_hint`), send `month: 0, day: 0` in JSON or omit the month/day query params.
 
 ### Timestamps
 
@@ -70,13 +93,23 @@ All entity IDs are GUIDs serialized as lowercase strings:
 
 Always send the **proto string name**, including the full prefix. Never send the integer.
 
-```json
+```
 "PLAYER_STATUS_ACTIVE"       ✓
 1                            ✗
 "ACTIVE"                     ✗
 ```
 
+In HTTP path variables (e.g. `DELETE .../external-ids/{source}`), use the proto name string or the integer — both are accepted by the transcoder.
+
 `*_UNSPECIFIED = 0` is the zero/absent sentinel. Do not send it for real values.
+
+### Repeated fields as query parameters
+
+Repeated proto fields bind as repeated query parameters with the same key:
+
+```
+GET /api/v1/players/batch?player_ids=<guid1>&player_ids=<guid2>&player_ids=<guid3>
+```
 
 ### Optional and nullable fields
 
@@ -87,7 +120,7 @@ Always send the **proto string name**, including the full prefix. Never send the
 
 ### Error codes
 
-| gRPC status | HTTP equivalent | Meaning |
+| gRPC status | HTTP status | Meaning |
 |---|---|---|
 | `NOT_FOUND` | 404 | Entity with given ID does not exist |
 | `ALREADY_EXISTS` | 409 | Conflict — duplicate external ID, alias, etc. |
