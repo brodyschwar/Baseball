@@ -13,13 +13,13 @@ public static class ScheduledGameDomainErrors
             "Home team and away team must be different teams.");
 
     public static Error CannotRescheduleCancelledGame =>
-        Error.Validation(
+        Error.Conflict(
             "ScheduledGame.CannotRescheduleCancelledGame",
             "A cancelled game cannot be rescheduled.");
 
     public static Error GameAlreadyCancelled =>
         Error.Conflict(
-            "ScheduledGame.AlreadyCancelled",
+            "ScheduledGame.GameAlreadyCancelled",
             "The game has already been cancelled.");
 
     public static Error CanOnlyPostponeScheduledGame =>

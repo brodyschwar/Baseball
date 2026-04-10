@@ -193,7 +193,7 @@ public class ScheduledGameTests
     }
 
     [Test]
-    public void TestReschedule_WhenCancelled_ReturnsValidationError()
+    public void TestReschedule_WhenCancelled_ReturnsConflictError()
     {
         var game = ScheduledGameBuilder.Scheduled();
         game.Cancel();
@@ -202,6 +202,7 @@ public class ScheduledGameTests
         var result = game.Reschedule(ScheduledGameBuilder.DefaultScheduledAt.AddDays(7));
 
         Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Conflict));
         Assert.That(result.FirstError.Code, Is.EqualTo("ScheduledGame.CannotRescheduleCancelledGame"));
         Assert.That(game.DomainEvents, Is.Empty);
     }
@@ -256,7 +257,7 @@ public class ScheduledGameTests
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Type, Is.EqualTo(ErrorOr.ErrorType.Conflict));
-        Assert.That(result.FirstError.Code, Is.EqualTo("ScheduledGame.AlreadyCancelled"));
+        Assert.That(result.FirstError.Code, Is.EqualTo("ScheduledGame.GameAlreadyCancelled"));
         Assert.That(game.DomainEvents, Is.Empty);
     }
 
