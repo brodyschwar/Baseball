@@ -17,7 +17,11 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.Property(m => m.OccurredAt).HasColumnName("occurred_at").IsRequired();
         builder.Property(m => m.ProcessedAt).HasColumnName("processed_at");
 
-        builder.HasIndex(m => new { m.ProcessedAt, m.OccurredAt })
+        // Partial index: only unprocessed rows are included, keeping the index small and the
+        // polling scan fast. A full index on (processed_at, occurred_at) grows unboundedly as
+        // rows are marked processed; this index stays bounded to the pending backlog.
+        builder.HasIndex(m => m.OccurredAt)
+               .HasFilter("processed_at IS NULL")
                .HasDatabaseName("ix_outbox_messages_pending");
     }
 }

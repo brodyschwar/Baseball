@@ -73,6 +73,12 @@ internal sealed class OutboxMessageDispatcher(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Design note: if the DLQ publish fails we intentionally drop the event and absorb
+            // the exception rather than rethrowing. Rethrowing would stall the outbox poller on
+            // this message indefinitely, blocking all subsequent rows. Dropping and logging is the
+            // standard at-least-once outbox tradeoff when both the primary topic and the DLQ are
+            // unavailable simultaneously. Set up an alert on this log line in production so a
+            // sustained DLQ failure is caught before significant data loss accumulates.
             _logger.LogError(
                 ex,
                 "Failed to dead-letter outbox message {MessageId} (eventType={EventType}) to {DlqTopic}. " +

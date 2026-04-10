@@ -7,6 +7,9 @@ public static class ErrorOrToRpcException
 {
     public static RpcException ToRpcException(this List<Error> errors)
     {
+        if (errors.Count == 0)
+            return new RpcException(new Status(StatusCode.Internal, "Unknown error."));
+
         var first = errors[0];
         var statusCode = first.Type switch
         {
