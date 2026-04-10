@@ -54,9 +54,10 @@ Status is **temporal** — every change is recorded as a new period. This lets u
 
 ```
 PlayerAlias (Entity<PlayerAliasId>)
-├── Value       (string, normalized)
-├── Source      (string?, e.g. "mlb-stats-api", "retrosheet", "manual")
-└── IsPrimary   (bool)
+├── Value           (string, original form — preserves casing, accents, native script)
+├── NormalizedValue (string, lowercased/accent-stripped — used for fuzzy matching and uniqueness)
+├── Source          (string?, e.g. "mlb-stats-api", "retrosheet", "manual")
+└── IsPrimary       (bool)
 ```
 
 - Aliases are first-class but **not** the primary lookup mechanism for downstream services — most services map `(Source, ExternalId) → PlayerId` once at ingest and then operate on `PlayerId`. Aliases exist primarily to feed `ResolvePlayerByName` and to record known alternate spellings / native-script names.
@@ -80,7 +81,7 @@ PlayerExternalId (ValueObject)
 
 ### Value object: `PlayerId`
 
-Standalone GUID. Minted via `PlayerId.New()`, rehydrated via `PlayerId.From(Guid)`. Player has no composite identity.
+Standalone GUID. Minted via `PlayerId.New()`, rehydrated via `PlayerId.FromGuid(Guid)`. Player has no composite identity.
 
 ---
 
@@ -169,7 +170,7 @@ Invariant violations throw `DomainException`. Expected failures (not found, conf
 
 ## Persistence Notes
 
-- Persistence models follow the repo-wide `*PersistenceModel` naming convention: `PlayerPersistenceModel`, `PlayerAliasPersistenceModel`, `PlayerStatusPeriodPersistenceModel`, `PlayerExternalIdPersistenceModel`. Hand-written `PlayerMapper` (domain → persistence) and `PlayerRehydrator` (persistence → domain via `Player.Builder`) live in `Infrastructure/Persistence/Mappers/`.
+- Persistence models follow the repo-wide `*PersistenceModel` naming convention: `PlayerPersistenceModel`, `PlayerAliasPersistenceModel`, `PlayerStatusPeriodPersistenceModel`, `PlayerExternalIdPersistenceModel`. Hand-written `PlayerMapper` (domain → persistence) and `PlayerRehydrator` (persistence → domain via `Player.Rehydrate()`) live in `Infrastructure/Persistence/Mappers/`.
 - **Decision: separate tables, not owned collections.** `PlayerAlias`, `PlayerStatusPeriod`, and `PlayerExternalId` are mapped to their own tables via `IEntityTypeConfiguration` classes in `Infrastructure/Persistence/Configurations/`. This was chosen over EF owned collections to keep the alias trigram index and `(source, value)` uniqueness constraints first-class and queryable, and to allow the `ResolvePlayerByName` raw-SQL path to read from `player_aliases` directly.
 - `PlayerDbContext` implements **two abstractions**: `IPlayerDbContext` (write surface used by repositories / unit of work) and `IPlayerDbQueryContext` (read surface that exposes each `DbSet` as `AsNoTracking()` `IQueryable`). Query handlers depend on `IPlayerDbQueryContext` so they cannot accidentally pollute the change tracker. `pg_trgm` is declared via `HasPostgresExtension("pg_trgm")` in `OnModelCreating`.
 - Indexes (configured in the EF configurations, will be materialized by the first migration):
@@ -203,7 +204,7 @@ All outbox routes for this service publish to the topic `ref.baseball.players` k
 As of this writing the service is largely scaffolded against the design above. Quick map of what exists in the tree:
 
 **Domain (`Domain/`)** — fully implemented.
-- `Player` aggregate with `Builder` pattern, `PlayerStatusPeriod` and `PlayerAlias` child entities, `PlayerExternalId` / `PlayerId` / `FullName` / `BirthCity` value objects, all enums, all eight domain events with `OutboxEventTypeAttribute` discriminators matching the table above.
+- `Player` aggregate using static factory methods `Register()` (new player) and `Rehydrate()` (persistence reconstruction), with `PlayerStatusPeriod` and `PlayerAlias` child entities, `PlayerExternalId` / `PlayerId` / `FullName` / `BirthCity` value objects, all enums, all eight domain events with `OutboxEventTypeAttribute` discriminators matching the table above.
 - All mutating methods on `Player` (`ChangeStatus`, `UpdateCoreAttributes`, `AssignExternalId`, `RemoveExternalId`, `AddAlias`, `RemoveAlias`, `PromoteAliasToPrimary`) accept a `TimeProvider? timeProvider = null` parameter. When provided, event `OccurredAt` timestamps are sourced from the injected clock; when omitted, `TimeProvider.System` is used. Command handlers always inject the registered `TimeProvider` so timestamps are testable via `FakeTimeProvider`.
 
 **Application (`Application/`)** — all eight commands implemented with handlers (see folders under `Application/Commands/Player/`). `IUnitOfWork` (in `Application/Abstractions/Repositories/`) declares `public const string UniqueViolationCode = "Persistence.UniqueViolation"` so handlers can reference the constant without depending on the Infrastructure `UnitOfWork` class. Query side is intentionally split:
