@@ -132,6 +132,24 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
     }
 
     /// <summary>
+    /// Decrements <see cref="FailedRows"/> when a row is reset for retry.
+    /// If the job was in <c>Failed</c> status, re-opens it to <c>Processing</c> and clears <see cref="CompletedAt"/>.
+    /// </summary>
+    public void RecordRowRetried()
+    {
+        if (FailedRows <= 0)
+            throw new DomainException("No failed rows to decrement; cannot record a retry.");
+
+        FailedRows--;
+
+        if (Status == ImportJobStatus.Failed)
+        {
+            Status = ImportJobStatus.Processing;
+            CompletedAt = null;
+        }
+    }
+
+    /// <summary>
     /// Records the outcome of one row. Increments the appropriate counter and auto-transitions
     /// to <c>Completed</c> or <c>Failed</c> when all rows have been accounted for.
     /// </summary>

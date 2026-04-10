@@ -229,4 +229,50 @@ public class ImportJobTests
 
         Assert.Throws<DomainException>(() => job.RecordRowOutcome(succeeded: true, Clock));
     }
+
+    // --- RecordRowRetried ---
+
+    [Test]
+    public void RecordRowRetried_WhenFailed_DecrementsAndReopensToProcessing()
+    {
+        var job = ImportJobBuilder.Processing(totalRows: 2);
+        job.RecordRowOutcome(succeeded: true, Clock);
+        job.RecordRowOutcome(succeeded: false, Clock); // → Failed
+        Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Failed));
+
+        job.RecordRowRetried();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(job.FailedRows, Is.Zero);
+            Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Processing));
+            Assert.That(job.CompletedAt, Is.Null);
+        });
+    }
+
+    [Test]
+    public void RecordRowRetried_WhenProcessingWithFailedRows_DecrementsWithoutStatusChange()
+    {
+        var job = ImportJobBuilder.Processing(totalRows: 3);
+        job.RecordRowOutcome(succeeded: false, Clock);
+        // Still Processing (not all rows accounted for)
+        Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Processing));
+
+        job.RecordRowRetried();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(job.FailedRows, Is.Zero);
+            Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Processing));
+        });
+    }
+
+    [Test]
+    public void RecordRowRetried_WhenNoFailedRows_ThrowsDomainException()
+    {
+        var job = ImportJobBuilder.Processing(totalRows: 2);
+        job.RecordRowOutcome(succeeded: true, Clock);
+
+        Assert.Throws<DomainException>(() => job.RecordRowRetried());
+    }
 }
