@@ -43,6 +43,26 @@ standard DDD practice for cross-aggregate invariants.
 
 ---
 
+## Aggregate Construction — Key Design Decision
+
+The root `CLAUDE.md` documents a **nested `Builder` class** with fluent setters and a private
+constructor as the standard aggregate construction pattern (used in `PlayerService`). This service
+intentionally departs from that pattern in favour of **static factory methods**:
+
+| Aggregate | Construction methods |
+|---|---|
+| `Season` | `Season.Create(leagueId, year)` · `Season.Rehydrate(id, teamSeasons)` |
+| `ScheduledGame` | `ScheduledGame.Schedule(...)` · `ScheduledGame.Rehydrate(...)` |
+
+**Rationale:** Both aggregates have a small, fixed set of required fields with no optional
+parameters and no complex conditional assembly — the Builder's step-by-step fluency adds ceremony
+without clarity here. Static factory methods are more idiomatic for these shapes and keep
+construction paths explicit and discoverable. Future contributors should prefer factory methods for
+new aggregates in this service unless the aggregate has genuinely optional or conditionally required
+fields that benefit from a builder.
+
+---
+
 ## Domain Layer
 
 ### Value Objects
