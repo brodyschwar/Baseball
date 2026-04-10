@@ -1,0 +1,104 @@
+using ImportService.Application.Commands.RetryFailedRows;
+using ImportService.Application.Commands.UploadImportFile;
+using ImportService.Application.Dispatchers;
+using ImportService.Application.Queries.GetImportJob;
+using ImportService.Application.Queries.GetImportJobRows;
+using ImportService.Domain.Enums;
+using ImportService.Domain.ValueObjects;
+using ImportService.Presentation.Extensions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace ImportService.Presentation.Endpoints;
+
+public static class ImportJobEndpoints
+{
+    public static IEndpointRouteBuilder MapImportJobEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/import/jobs");
+
+        // POST /import/jobs — Upload CSV file
+        group.MapPost("/", UploadAsync)
+            .DisableAntiforgery()
+            .RequireAuthorization();
+
+        // GET /import/jobs/{id} — Job status + summary counts
+        group.MapGet("/{id:guid}", GetJobAsync);
+
+        // GET /import/jobs/{id}/rows — Paginated rows
+        group.MapGet("/{id:guid}/rows", GetRowsAsync);
+
+        // POST /import/jobs/{id}/retry — Retry failed rows
+        group.MapPost("/{id:guid}/retry", RetryAsync)
+            .RequireAuthorization();
+
+        return app;
+    }
+
+    private static async Task<IResult> UploadAsync(
+        IFormFile file,
+        string entityType,
+        string source,
+        bool allOrNothing,
+        ICommandDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        if (!Enum.TryParse<EntityType>(entityType, ignoreCase: true, out var parsedEntityType))
+            return Results.BadRequest(new { error = $"Unknown entityType: '{entityType}'." });
+
+        if (!Enum.TryParse<ImportSource>(source, ignoreCase: true, out var parsedSource))
+            return Results.BadRequest(new { error = $"Unknown source: '{source}'." });
+
+        await using var stream = file.OpenReadStream();
+        var command = new UploadImportFileCommand(
+            file.FileName, parsedEntityType, parsedSource, stream, allOrNothing);
+
+        var result = await dispatcher.DispatchAsync(command, ct);
+        return result.ToHttpResult(jobId => Results.Ok(new { importJobId = jobId.Value }));
+    }
+
+    private static async Task<IResult> GetJobAsync(
+        Guid id,
+        IQueryDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        var query = new GetImportJobQuery(ImportJobId.From(id));
+        var result = await dispatcher.DispatchAsync(query, ct);
+        return result.ToHttpResult(Results.Ok);
+    }
+
+    private static async Task<IResult> GetRowsAsync(
+        Guid id,
+        IQueryDispatcher dispatcher,
+        string? status,
+        int page,
+        int pageSize,
+        CancellationToken ct)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 200);
+
+        ImportRowStatus? parsedStatus = null;
+        if (status is not null)
+        {
+            if (!Enum.TryParse<ImportRowStatus>(status, ignoreCase: true, out var s))
+                return Results.BadRequest(new { error = $"Unknown status: '{status}'." });
+            parsedStatus = s;
+        }
+
+        var query = new GetImportJobRowsQuery(ImportJobId.From(id), parsedStatus, page, pageSize);
+        var result = await dispatcher.DispatchAsync(query, ct);
+        return result.ToHttpResult(Results.Ok);
+    }
+
+    private static async Task<IResult> RetryAsync(
+        Guid id,
+        ICommandDispatcher dispatcher,
+        CancellationToken ct)
+    {
+        var command = new RetryFailedRowsCommand(ImportJobId.From(id));
+        var result = await dispatcher.DispatchAsync(command, ct);
+        return result.ToHttpResult(Results.NoContent());
+    }
+}
