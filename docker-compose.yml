@@ -4,11 +4,12 @@
 #   postgres        ← shared PostgreSQL instance; each service owns its own DB.
 #   kafka           ← single-broker KRaft Kafka (no Zookeeper). Inside the
 #                     compose network: kafka:9092. From host: localhost:9094.
-#   player-service  ← PlayerService gRPC  (depends on postgres + kafka)
-#   team-service    ← TeamService gRPC    (depends on postgres + kafka)
-#   stadium-service ← StadiumService gRPC (depends on postgres + kafka)
-#   league-service  ← LeagueService gRPC  (depends on postgres + kafka)
-#   season-service  ← SeasonService gRPC  (depends on postgres + kafka + sibling services)
+#   player-service  ← PlayerService gRPC   (depends on postgres + kafka)
+#   team-service    ← TeamService gRPC     (depends on postgres + kafka)
+#   stadium-service ← StadiumService gRPC  (depends on postgres + kafka)
+#   league-service  ← LeagueService gRPC   (depends on postgres + kafka)
+#   import-service  ← ImportService HTTP   (depends on postgres only — no Kafka)
+#   season-service  ← SeasonService gRPC   (depends on postgres + kafka + sibling services)
 #
 # Persistent state lives in named volumes:
 #   - baseball_postgres_data   → /var/lib/postgresql/data
@@ -172,6 +173,24 @@ services:
       OutboxPolling__BatchSize: "100"
     ports:
       - "5065:8080"
+
+  import-service:
+    build:
+      context: .
+      dockerfile: ImportService/Dockerfile
+    container_name: baseball-import-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=baseball_imports;Username=postgres;Password=postgres"
+      ImportPolling__PollingIntervalSeconds: "5"
+      ImportPolling__BatchSize: "50"
+    ports:
+      - "5067:8080"
 
   season-service:
     build:
