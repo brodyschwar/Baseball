@@ -95,7 +95,7 @@ public class Season : AggregateRoot<SeasonId>
     /// <summary>
     /// Removes a team from this season. Does not check for scheduled games — that guard
     /// lives in the <c>RemoveTeamFromSeason</c> command handler via
-    /// <c>IScheduledGameRepository.AnyGamesForTeamInSeasonAsync</c>. Raises
+    /// <c>AnyGamesForTeamInSeasonQuery</c>. Raises
     /// <see cref="TeamRemovedFromSeason"/>.
     /// </summary>
     public ErrorOr<Success> RemoveTeam(TeamId teamId, TimeProvider? timeProvider = null)

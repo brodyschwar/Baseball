@@ -1,16 +1,17 @@
 using ErrorOr;
-using SeasonService.Application.Abstractions.ExternalServices;
 using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Queries;
 using SeasonService.Domain.ValueObjects;
 using DomainSeason = SeasonService.Domain.Season.Season;
 
 namespace SeasonService.Application.Season.CreateSeason;
 
 public class CreateSeasonCommandHandler(
-    ISeasonRepository _seasonRepo,
+    IRepository<DomainSeason, SeasonId> _seasonRepo,
     IUnitOfWork _unitOfWork,
-    ILeagueServiceClient _leagueClient,
+    IQueryHandler<LeagueExistsQuery, bool> _leagueExists,
+    IQueryHandler<SeasonExistsQuery, bool> _seasonExists,
     TimeProvider _timeProvider)
     : ICommandHandler<CreateSeasonCommand>
 {
@@ -18,16 +19,19 @@ public class CreateSeasonCommandHandler(
         CreateSeasonCommand command, CancellationToken cancellationToken = default)
     {
         // 1. Verify the league exists.
-        var leagueCheck = await _leagueClient.LeagueExistsAsync(command.LeagueId, cancellationToken);
-        if (leagueCheck.IsError)
+        var leagueCheck = await _leagueExists.HandleAsync(
+            new LeagueExistsQuery(command.LeagueId), cancellationToken);
+        if (leagueCheck.IsError) return leagueCheck.Errors;
+        if (!leagueCheck.Value)
             return Error.Validation("CreateSeason.LeagueNotFound",
                 $"League {command.LeagueId.Value} does not exist.");
 
         // 2. Detect duplicate season.
-        var existsResult = await _seasonRepo.ExistsAsync(
-            new SeasonId(command.LeagueId, command.Year), cancellationToken);
-        if (existsResult.IsError) return existsResult.Errors;
-        if (existsResult.Value)
+        var seasonId = new SeasonId(command.LeagueId, command.Year);
+        var existsCheck = await _seasonExists.HandleAsync(
+            new SeasonExistsQuery(seasonId), cancellationToken);
+        if (existsCheck.IsError) return existsCheck.Errors;
+        if (existsCheck.Value)
             return Error.Conflict("CreateSeason.AlreadyExists",
                 $"A season already exists for league {command.LeagueId.Value} / {command.Year}.");
 

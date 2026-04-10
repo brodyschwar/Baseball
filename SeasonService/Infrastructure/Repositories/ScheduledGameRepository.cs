@@ -20,7 +20,7 @@ public sealed class ScheduledGameRepository(
         _rehydrator,
         id => new ScheduledGamePersistenceModel { Id = id.Value },
         _outboxWriter),
-      IScheduledGameRepository
+      IRepository<DomainGame, ScheduledGameId>
 {
     protected override async Task<ErrorOr<ScheduledGamePersistenceModel>> GetPersistenceModelAsync(
         ScheduledGameId id, CancellationToken cancellationToken)
@@ -53,15 +53,4 @@ public sealed class ScheduledGameRepository(
         return Result.Success;
     }
 
-    public async Task<ErrorOr<bool>> AnyGamesForTeamInSeasonAsync(
-        TeamId teamId, SeasonId seasonId, CancellationToken ct = default)
-    {
-        var exists = await _dbContext.ScheduledGames.AnyAsync(
-            g => g.LeagueId == seasonId.LeagueId.Value
-              && g.Year     == seasonId.Year
-              && (g.HomeTeamId == teamId.Value || g.AwayTeamId == teamId.Value)
-              && g.Status   != (int)Domain.Enums.GameStatus.Cancelled,
-            ct);
-        return exists;
-    }
 }

@@ -1,17 +1,17 @@
 using ErrorOr;
-using SeasonService.Application.Abstractions.ExternalServices;
 using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Queries;
 using SeasonService.Domain.ValueObjects;
 using DomainGame = SeasonService.Domain.ScheduledGame.ScheduledGame;
 
 namespace SeasonService.Application.ScheduledGame.ScheduleGame;
 
 public class ScheduleGameCommandHandler(
-    ISeasonRepository _seasonRepo,
-    IScheduledGameRepository _gameRepo,
+    IRepository<DomainGame, ScheduledGameId> _gameRepo,
     IUnitOfWork _unitOfWork,
-    IStadiumServiceClient _stadiumClient,
+    IQueryHandler<DoesSeasonContainTeamQuery, bool> _containsTeam,
+    IQueryHandler<WasStadiumActiveOnQuery, bool> _stadiumActiveOn,
     TimeProvider _timeProvider)
     : ICommandHandler<ScheduleGameCommand, ScheduledGameId>
 {
@@ -20,22 +20,25 @@ public class ScheduleGameCommandHandler(
     {
         var seasonId = new SeasonId(command.LeagueId, command.Year);
 
-        // 1. Load season and verify both teams are enrolled.
-        var seasonResult = await _seasonRepo.GetByIdAsync(seasonId, cancellationToken);
-        if (seasonResult.IsError) return seasonResult.Errors;
-
-        var season = seasonResult.Value;
-        if (!season.ContainsTeam(command.HomeTeamId))
+        // 1. Verify both teams are enrolled in the season.
+        var homeCheck = await _containsTeam.HandleAsync(
+            new DoesSeasonContainTeamQuery(seasonId, command.HomeTeamId), cancellationToken);
+        if (homeCheck.IsError) return homeCheck.Errors;
+        if (!homeCheck.Value)
             return Error.Validation("ScheduleGame.HomeTeamNotInSeason",
                 $"Home team {command.HomeTeamId.Value} is not enrolled in this season.");
-        if (!season.ContainsTeam(command.AwayTeamId))
+
+        var awayCheck = await _containsTeam.HandleAsync(
+            new DoesSeasonContainTeamQuery(seasonId, command.AwayTeamId), cancellationToken);
+        if (awayCheck.IsError) return awayCheck.Errors;
+        if (!awayCheck.Value)
             return Error.Validation("ScheduleGame.AwayTeamNotInSeason",
                 $"Away team {command.AwayTeamId.Value} is not enrolled in this season.");
 
         // 2. Verify the stadium was active on the scheduled date.
         var gameDate = DateOnly.FromDateTime(command.ScheduledAt.UtcDateTime);
-        var stadiumCheck = await _stadiumClient.WasStadiumActiveOnAsync(
-            command.StadiumId, gameDate, cancellationToken);
+        var stadiumCheck = await _stadiumActiveOn.HandleAsync(
+            new WasStadiumActiveOnQuery(command.StadiumId, gameDate), cancellationToken);
         if (stadiumCheck.IsError) return stadiumCheck.Errors;
         if (!stadiumCheck.Value)
             return Error.Validation("ScheduleGame.StadiumNotActive",

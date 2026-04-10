@@ -1,14 +1,16 @@
 using ErrorOr;
 using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Queries;
 using SeasonService.Domain.ValueObjects;
+using DomainSeason = SeasonService.Domain.Season.Season;
 
 namespace SeasonService.Application.Season.RemoveTeamFromSeason;
 
 public class RemoveTeamFromSeasonCommandHandler(
-    ISeasonRepository _seasonRepo,
-    IScheduledGameRepository _gameRepo,
-    IUnitOfWork _unitOfWork)
+    IRepository<DomainSeason, SeasonId> _seasonRepo,
+    IUnitOfWork _unitOfWork,
+    IQueryHandler<AnyGamesForTeamInSeasonQuery, bool> _anyGames)
     : ICommandHandler<RemoveTeamFromSeasonCommand>
 {
     public async Task<ErrorOr<Success>> HandleAsync(
@@ -17,8 +19,8 @@ public class RemoveTeamFromSeasonCommandHandler(
         var seasonId = new SeasonId(command.LeagueId, command.Year);
 
         // 1. Guard: reject if non-cancelled games remain for this team.
-        var gamesExist = await _gameRepo.AnyGamesForTeamInSeasonAsync(
-            command.TeamId, seasonId, cancellationToken);
+        var gamesExist = await _anyGames.HandleAsync(
+            new AnyGamesForTeamInSeasonQuery(command.TeamId, seasonId), cancellationToken);
         if (gamesExist.IsError) return gamesExist.Errors;
         if (gamesExist.Value)
             return Error.Conflict("RemoveTeamFromSeason.GamesExist",

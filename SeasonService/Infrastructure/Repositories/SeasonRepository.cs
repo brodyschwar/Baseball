@@ -20,7 +20,7 @@ public sealed class SeasonRepository(
         _rehydrator,
         id => new SeasonPersistenceModel { LeagueId = id.LeagueId.Value, Year = id.Year },
         _outboxWriter),
-      ISeasonRepository
+      IRepository<DomainSeason, SeasonId>
 {
     protected override async Task<ErrorOr<SeasonPersistenceModel>> GetPersistenceModelAsync(
         SeasonId id, CancellationToken cancellationToken)
@@ -56,10 +56,4 @@ public sealed class SeasonRepository(
         return Result.Success;
     }
 
-    public async Task<ErrorOr<bool>> ExistsAsync(SeasonId id, CancellationToken ct = default)
-    {
-        var exists = await _dbContext.Seasons
-            .AnyAsync(s => s.LeagueId == id.LeagueId.Value && s.Year == id.Year, ct);
-        return exists;
-    }
 }

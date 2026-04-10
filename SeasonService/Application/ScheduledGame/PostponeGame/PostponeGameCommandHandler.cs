@@ -1,11 +1,13 @@
 using ErrorOr;
 using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Domain.ValueObjects;
+using DomainGame = SeasonService.Domain.ScheduledGame.ScheduledGame;
 
 namespace SeasonService.Application.ScheduledGame.PostponeGame;
 
 public class PostponeGameCommandHandler(
-    IScheduledGameRepository _gameRepo,
+    IRepository<DomainGame, ScheduledGameId> _gameRepo,
     IUnitOfWork _unitOfWork,
     TimeProvider _timeProvider)
     : ICommandHandler<PostponeGameCommand>
