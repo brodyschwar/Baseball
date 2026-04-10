@@ -566,6 +566,7 @@ A thin real-time layer on top of Prediction Service:
 ### Implementation order summary
 
 ```
+Phase 0 (parallel, start now):  ImportService scaffold
 Phase 1A (parallel):  LeagueService  |  TeamService  |  StadiumService
 Phase 1B (sequential, after 1A): SeasonService
 Phase 2:  GameDataService
@@ -574,3 +575,26 @@ Phase 4:  LiveInferenceService
 ```
 
 Each service in Phase 1A follows exactly the same scaffold as `PlayerService`. Use it as the reference implementation.
+
+---
+
+## Supporting Services
+
+### Import Service
+
+**CLAUDE.md:** `ImportService/CLAUDE.md`
+
+**Status:** Stub exists. Domain and Application layers pending. Build Phase 1 targets league import.
+
+Administrative data-ingestion service. Parses structured files (CSV phase 1, external API calls phase 2) and drives each row through a typed importer pipeline that calls the authoritative reference-service gRPC commands. This is the **ingestion pipeline** for seeding all reference data — it is how the system gets populated with leagues, teams, players, stadiums, and seasons.
+
+**Key design decisions (deviations from reference-service pattern):**
+- **HTTP Minimal API, not gRPC.** File upload is the primary intake path; gRPC is unsuitable for multipart streaming.
+- **No Kafka / outbox.** Import lifecycle events are internal operational concerns. No downstream service subscribes to them. The `Baseball.Messaging` package is not referenced.
+- **Two aggregate roots** (`ImportJob` + `ImportRow`) rather than a single root with a child-entity collection, because rows must be queried independently by the polling worker and jobs can have thousands of rows.
+
+**Parsing is source-specific; importing is entity-specific.** `ICsvParser<TRowDto>` implementations know the column layout for one `(source, entity)` pair and produce a neutral DTO. `IEntityImporter<TRowDto>` implementations know which gRPC commands to call for one entity type and are source-agnostic. New sources add parsers only; new entities add both a parser and an importer.
+
+**Import ordering** is enforced by a static entity-priority map (`League=1`, `Conference=2`, `Division=3`, `Team=4`, `Stadium=4`, `Season=5`, `TeamSeason=6`, `ScheduledGame=7`). The polling worker does not dispatch rows at priority N while rows at priority < N remain unresolved.
+
+**API-driven imports (future):** The `IImportSource` abstraction documents the seam where CSV file intake can be replaced by external API polling. Fully documented in `ImportService/CLAUDE.md`; not implemented in Phase 1.
