@@ -13,14 +13,14 @@ namespace SeasonServiceTests.Application.ScheduledGame;
 [TestFixture]
 public class CancelAndPostponeGameCommandHandlerTests
 {
-    private Mock<IScheduledGameRepository> _gameRepo = null!;
+    private Mock<IRepository<DomainGame, ScheduledGameId>> _gameRepo = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
     private FakeTimeProvider _clock = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _gameRepo   = new Mock<IScheduledGameRepository>();
+        _gameRepo   = new Mock<IRepository<DomainGame, ScheduledGameId>>();
         _unitOfWork = new Mock<IUnitOfWork>();
         _clock      = new FakeTimeProvider();
 

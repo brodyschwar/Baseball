@@ -1,8 +1,9 @@
 using ErrorOr;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using SeasonService.Application.Abstractions.ExternalServices;
+using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Queries;
 using SeasonService.Application.ScheduledGame.RescheduleGame;
 using SeasonService.Domain.ValueObjects;
 using SeasonServiceTests.Builders;
@@ -12,9 +13,9 @@ namespace SeasonServiceTests.Application.ScheduledGame;
 [TestFixture]
 public class RescheduleGameCommandHandlerTests
 {
-    private Mock<IScheduledGameRepository> _gameRepo = null!;
+    private Mock<IRepository<SeasonService.Domain.ScheduledGame.ScheduledGame, ScheduledGameId>> _gameRepo = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
-    private Mock<IStadiumServiceClient> _stadiumClient = null!;
+    private Mock<IQueryHandler<WasStadiumActiveOnQuery, bool>> _stadiumActiveOn = null!;
     private FakeTimeProvider _clock = null!;
     private RescheduleGameCommandHandler _handler = null!;
 
@@ -24,13 +25,13 @@ public class RescheduleGameCommandHandlerTests
     [SetUp]
     public void SetUp()
     {
-        _gameRepo      = new Mock<IScheduledGameRepository>();
-        _unitOfWork    = new Mock<IUnitOfWork>();
-        _stadiumClient = new Mock<IStadiumServiceClient>();
-        _clock         = new FakeTimeProvider();
+        _gameRepo       = new Mock<IRepository<SeasonService.Domain.ScheduledGame.ScheduledGame, ScheduledGameId>>();
+        _unitOfWork     = new Mock<IUnitOfWork>();
+        _stadiumActiveOn = new Mock<IQueryHandler<WasStadiumActiveOnQuery, bool>>();
+        _clock          = new FakeTimeProvider();
 
         _handler = new RescheduleGameCommandHandler(
-            _gameRepo.Object, _unitOfWork.Object, _stadiumClient.Object, _clock);
+            _gameRepo.Object, _unitOfWork.Object, _stadiumActiveOn.Object, _clock);
     }
 
     [Test]
@@ -39,9 +40,8 @@ public class RescheduleGameCommandHandlerTests
         var game = ScheduledGameBuilder.Scheduled();
         _gameRepo.Setup(r => r.GetByIdAsync(It.IsAny<ScheduledGameId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(game);
-        _stadiumClient.Setup(c => c.WasStadiumActiveOnAsync(It.IsAny<StadiumId>(), It.IsAny<DateOnly>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        _stadiumActiveOn.Setup(h => h.HandleAsync(It.IsAny<WasStadiumActiveOnQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
         _unitOfWork.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success);
 
@@ -57,9 +57,8 @@ public class RescheduleGameCommandHandlerTests
         var game = ScheduledGameBuilder.Scheduled();
         _gameRepo.Setup(r => r.GetByIdAsync(It.IsAny<ScheduledGameId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(game);
-        _stadiumClient.Setup(c => c.WasStadiumActiveOnAsync(It.IsAny<StadiumId>(), It.IsAny<DateOnly>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+        _stadiumActiveOn.Setup(h => h.HandleAsync(It.IsAny<WasStadiumActiveOnQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
 
         var result = await _handler.HandleAsync(new RescheduleGameCommand(game.Id, NewTime));
 
@@ -75,9 +74,8 @@ public class RescheduleGameCommandHandlerTests
         game.Cancel(_clock);
         _gameRepo.Setup(r => r.GetByIdAsync(It.IsAny<ScheduledGameId>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(game);
-        _stadiumClient.Setup(c => c.WasStadiumActiveOnAsync(It.IsAny<StadiumId>(), It.IsAny<DateOnly>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        _stadiumActiveOn.Setup(h => h.HandleAsync(It.IsAny<WasStadiumActiveOnQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
 
         var result = await _handler.HandleAsync(new RescheduleGameCommand(game.Id, NewTime));
 

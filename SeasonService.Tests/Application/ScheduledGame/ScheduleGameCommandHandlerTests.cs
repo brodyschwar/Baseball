@@ -1,39 +1,39 @@
 using ErrorOr;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using SeasonService.Application.Abstractions.ExternalServices;
+using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Queries;
 using SeasonService.Application.ScheduledGame.ScheduleGame;
 using SeasonService.Domain.Enums;
 using SeasonService.Domain.ValueObjects;
 using SeasonServiceTests.Builders;
 using DomainGame = SeasonService.Domain.ScheduledGame.ScheduledGame;
-using DomainSeason = SeasonService.Domain.Season.Season;
 
 namespace SeasonServiceTests.Application.ScheduledGame;
 
 [TestFixture]
 public class ScheduleGameCommandHandlerTests
 {
-    private Mock<ISeasonRepository> _seasonRepo = null!;
-    private Mock<IScheduledGameRepository> _gameRepo = null!;
+    private Mock<IRepository<DomainGame, ScheduledGameId>> _gameRepo = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
-    private Mock<IStadiumServiceClient> _stadiumClient = null!;
+    private Mock<IQueryHandler<DoesSeasonContainTeamQuery, bool>> _containsTeam = null!;
+    private Mock<IQueryHandler<WasStadiumActiveOnQuery, bool>> _stadiumActiveOn = null!;
     private FakeTimeProvider _clock = null!;
     private ScheduleGameCommandHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _seasonRepo    = new Mock<ISeasonRepository>();
-        _gameRepo      = new Mock<IScheduledGameRepository>();
-        _unitOfWork    = new Mock<IUnitOfWork>();
-        _stadiumClient = new Mock<IStadiumServiceClient>();
-        _clock         = new FakeTimeProvider();
+        _gameRepo       = new Mock<IRepository<DomainGame, ScheduledGameId>>();
+        _unitOfWork     = new Mock<IUnitOfWork>();
+        _containsTeam   = new Mock<IQueryHandler<DoesSeasonContainTeamQuery, bool>>();
+        _stadiumActiveOn = new Mock<IQueryHandler<WasStadiumActiveOnQuery, bool>>();
+        _clock          = new FakeTimeProvider();
 
         _handler = new ScheduleGameCommandHandler(
-            _seasonRepo.Object, _gameRepo.Object, _unitOfWork.Object,
-            _stadiumClient.Object, _clock);
+            _gameRepo.Object, _unitOfWork.Object,
+            _containsTeam.Object, _stadiumActiveOn.Object, _clock);
     }
 
     private ScheduleGameCommand DefaultCommand() => new(
@@ -44,13 +44,12 @@ public class ScheduleGameCommandHandlerTests
         ScheduledGameBuilder.DefaultScheduledAt,
         GameType.RegularSeason);
 
-    private void SetupHappyPath(DomainSeason season)
+    private void SetupHappyPath()
     {
-        _seasonRepo.Setup(r => r.GetByIdAsync(It.IsAny<SeasonId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(season);
-        _stadiumClient.Setup(c => c.WasStadiumActiveOnAsync(It.IsAny<StadiumId>(), It.IsAny<DateOnly>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        _containsTeam.Setup(h => h.HandleAsync(It.IsAny<DoesSeasonContainTeamQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _stadiumActiveOn.Setup(h => h.HandleAsync(It.IsAny<WasStadiumActiveOnQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
         _gameRepo.Setup(r => r.AddAsync(It.IsAny<DomainGame>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success);
         _unitOfWork.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
@@ -60,8 +59,7 @@ public class ScheduleGameCommandHandlerTests
     [Test]
     public async Task HandleAsync_ValidCommand_ReturnsScheduledGameId()
     {
-        var season = SeasonBuilder.WithTwoTeams(2024);
-        SetupHappyPath(season);
+        SetupHappyPath();
 
         var result = await _handler.HandleAsync(DefaultCommand());
 
@@ -73,9 +71,8 @@ public class ScheduleGameCommandHandlerTests
     [Test]
     public async Task HandleAsync_HomeTeamNotInSeason_ReturnsValidationError()
     {
-        var season = SeasonBuilder.Empty(2024); // no teams
-        _seasonRepo.Setup(r => r.GetByIdAsync(It.IsAny<SeasonId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(season);
+        _containsTeam.Setup(h => h.HandleAsync(It.IsAny<DoesSeasonContainTeamQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
 
         var result = await _handler.HandleAsync(DefaultCommand());
 
@@ -86,12 +83,16 @@ public class ScheduleGameCommandHandlerTests
     [Test]
     public async Task HandleAsync_AwayTeamNotInSeason_ReturnsValidationError()
     {
-        var season = SeasonBuilder.Empty(2024);
-        season.AddTeam(SeasonBuilder.DefaultHomeTeamId, SeasonBuilder.DefaultDivisionId,
-            SeasonBuilder.DefaultConferenceId); // only home team
-        season.ClearDomainEvents();
-        _seasonRepo.Setup(r => r.GetByIdAsync(It.IsAny<SeasonId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(season);
+        _containsTeam
+            .Setup(h => h.HandleAsync(
+                It.Is<DoesSeasonContainTeamQuery>(q => q.TeamId == SeasonBuilder.DefaultHomeTeamId),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _containsTeam
+            .Setup(h => h.HandleAsync(
+                It.Is<DoesSeasonContainTeamQuery>(q => q.TeamId == SeasonBuilder.DefaultAwayTeamId),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
 
         var result = await _handler.HandleAsync(DefaultCommand());
 
@@ -102,12 +103,10 @@ public class ScheduleGameCommandHandlerTests
     [Test]
     public async Task HandleAsync_StadiumNotActive_ReturnsValidationError()
     {
-        var season = SeasonBuilder.WithTwoTeams(2024);
-        _seasonRepo.Setup(r => r.GetByIdAsync(It.IsAny<SeasonId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(season);
-        _stadiumClient.Setup(c => c.WasStadiumActiveOnAsync(It.IsAny<StadiumId>(), It.IsAny<DateOnly>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+        _containsTeam.Setup(h => h.HandleAsync(It.IsAny<DoesSeasonContainTeamQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _stadiumActiveOn.Setup(h => h.HandleAsync(It.IsAny<WasStadiumActiveOnQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
 
         var result = await _handler.HandleAsync(DefaultCommand());
 
@@ -118,8 +117,7 @@ public class ScheduleGameCommandHandlerTests
     [Test]
     public async Task HandleAsync_HomeEqualsAway_ReturnsDomainError()
     {
-        var season = SeasonBuilder.WithTwoTeams(2024);
-        SetupHappyPath(season);
+        SetupHappyPath();
 
         // Command with same team as home and away
         var command = new ScheduleGameCommand(

@@ -1,8 +1,9 @@
 using ErrorOr;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using SeasonService.Application.Abstractions.ExternalServices;
+using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Queries;
 using SeasonService.Application.Season.CreateSeason;
 using SeasonService.Domain.ValueObjects;
 using SeasonServiceTests.Builders;
@@ -13,22 +14,25 @@ namespace SeasonServiceTests.Application.Season;
 [TestFixture]
 public class CreateSeasonCommandHandlerTests
 {
-    private Mock<ISeasonRepository> _seasonRepo = null!;
+    private Mock<IRepository<DomainSeason, SeasonId>> _seasonRepo = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
-    private Mock<ILeagueServiceClient> _leagueClient = null!;
+    private Mock<IQueryHandler<LeagueExistsQuery, bool>> _leagueExists = null!;
+    private Mock<IQueryHandler<SeasonExistsQuery, bool>> _seasonExists = null!;
     private FakeTimeProvider _clock = null!;
     private CreateSeasonCommandHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _seasonRepo   = new Mock<ISeasonRepository>();
+        _seasonRepo   = new Mock<IRepository<DomainSeason, SeasonId>>();
         _unitOfWork   = new Mock<IUnitOfWork>();
-        _leagueClient = new Mock<ILeagueServiceClient>();
+        _leagueExists = new Mock<IQueryHandler<LeagueExistsQuery, bool>>();
+        _seasonExists = new Mock<IQueryHandler<SeasonExistsQuery, bool>>();
         _clock        = new FakeTimeProvider();
 
         _handler = new CreateSeasonCommandHandler(
-            _seasonRepo.Object, _unitOfWork.Object, _leagueClient.Object, _clock);
+            _seasonRepo.Object, _unitOfWork.Object,
+            _leagueExists.Object, _seasonExists.Object, _clock);
     }
 
     private CreateSeasonCommand DefaultCommand(int year = 2024) =>
@@ -37,10 +41,10 @@ public class CreateSeasonCommandHandlerTests
     [Test]
     public async Task HandleAsync_ValidCommand_CreatesSeason()
     {
-        _leagueClient.Setup(c => c.LeagueExistsAsync(It.IsAny<LeagueId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success);
-        _seasonRepo.Setup(r => r.ExistsAsync(It.IsAny<SeasonId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+        _leagueExists.Setup(h => h.HandleAsync(It.IsAny<LeagueExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _seasonExists.Setup(h => h.HandleAsync(It.IsAny<SeasonExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
         _seasonRepo.Setup(r => r.AddAsync(It.IsAny<DomainSeason>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success);
         _unitOfWork.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
@@ -56,8 +60,8 @@ public class CreateSeasonCommandHandlerTests
     [Test]
     public async Task HandleAsync_LeagueNotFound_ReturnsValidationError()
     {
-        _leagueClient.Setup(c => c.LeagueExistsAsync(It.IsAny<LeagueId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Error.NotFound());
+        _leagueExists.Setup(h => h.HandleAsync(It.IsAny<LeagueExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
 
         var result = await _handler.HandleAsync(DefaultCommand());
 
@@ -69,10 +73,10 @@ public class CreateSeasonCommandHandlerTests
     [Test]
     public async Task HandleAsync_DuplicateSeason_ReturnsConflictError()
     {
-        _leagueClient.Setup(c => c.LeagueExistsAsync(It.IsAny<LeagueId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success);
-        _seasonRepo.Setup(r => r.ExistsAsync(It.IsAny<SeasonId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        _leagueExists.Setup(h => h.HandleAsync(It.IsAny<LeagueExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _seasonExists.Setup(h => h.HandleAsync(It.IsAny<SeasonExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
 
         var result = await _handler.HandleAsync(DefaultCommand());
 
@@ -84,10 +88,10 @@ public class CreateSeasonCommandHandlerTests
     [Test]
     public async Task HandleAsync_YearBelowMinimum_ReturnsDomainError()
     {
-        _leagueClient.Setup(c => c.LeagueExistsAsync(It.IsAny<LeagueId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success);
-        _seasonRepo.Setup(r => r.ExistsAsync(It.IsAny<SeasonId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+        _leagueExists.Setup(h => h.HandleAsync(It.IsAny<LeagueExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _seasonExists.Setup(h => h.HandleAsync(It.IsAny<SeasonExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
 
         // Year 1799 is below DomainSeason.MinYear (1800)
         var result = await _handler.HandleAsync(DefaultCommand(1799));

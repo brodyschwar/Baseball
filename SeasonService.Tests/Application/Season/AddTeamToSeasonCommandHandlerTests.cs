@@ -1,7 +1,8 @@
 using ErrorOr;
 using Moq;
-using SeasonService.Application.Abstractions.ExternalServices;
+using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Abstractions.Repositories;
+using SeasonService.Application.Queries;
 using SeasonService.Application.Season.AddTeamToSeason;
 using SeasonService.Domain.ValueObjects;
 using SeasonServiceTests.Builders;
@@ -12,22 +13,23 @@ namespace SeasonServiceTests.Application.Season;
 [TestFixture]
 public class AddTeamToSeasonCommandHandlerTests
 {
-    private Mock<ISeasonRepository> _seasonRepo = null!;
+    private Mock<IRepository<DomainSeason, SeasonId>> _seasonRepo = null!;
     private Mock<IUnitOfWork> _unitOfWork = null!;
-    private Mock<ILeagueServiceClient> _leagueClient = null!;
-    private Mock<ITeamServiceClient> _teamClient = null!;
+    private Mock<IQueryHandler<TeamExistsQuery, bool>> _teamExists = null!;
+    private Mock<IQueryHandler<GetDivisionQuery, DivisionDetail>> _getDivision = null!;
     private AddTeamToSeasonCommandHandler _handler = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _seasonRepo   = new Mock<ISeasonRepository>();
-        _unitOfWork   = new Mock<IUnitOfWork>();
-        _leagueClient = new Mock<ILeagueServiceClient>();
-        _teamClient   = new Mock<ITeamServiceClient>();
+        _seasonRepo  = new Mock<IRepository<DomainSeason, SeasonId>>();
+        _unitOfWork  = new Mock<IUnitOfWork>();
+        _teamExists  = new Mock<IQueryHandler<TeamExistsQuery, bool>>();
+        _getDivision = new Mock<IQueryHandler<GetDivisionQuery, DivisionDetail>>();
 
         _handler = new AddTeamToSeasonCommandHandler(
-            _seasonRepo.Object, _unitOfWork.Object, _leagueClient.Object, _teamClient.Object);
+            _seasonRepo.Object, _unitOfWork.Object,
+            _teamExists.Object, _getDivision.Object);
     }
 
     private AddTeamToSeasonCommand DefaultCommand() => new(
@@ -37,10 +39,10 @@ public class AddTeamToSeasonCommandHandlerTests
 
     private void SetupHappyPath(DomainSeason season)
     {
-        _teamClient.Setup(c => c.TeamExistsAsync(It.IsAny<TeamId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success);
-        _leagueClient.Setup(c => c.GetDivisionAsync(It.IsAny<DivisionId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DivisionDetail(
+        _teamExists.Setup(h => h.HandleAsync(It.IsAny<TeamExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _getDivision.Setup(h => h.HandleAsync(It.IsAny<GetDivisionQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<DivisionDetail>)new DivisionDetail(
                 SeasonBuilder.DefaultDivisionId,
                 SeasonBuilder.DefaultConferenceId,
                 SeasonBuilder.DefaultLeagueId));
@@ -67,8 +69,8 @@ public class AddTeamToSeasonCommandHandlerTests
     [Test]
     public async Task HandleAsync_TeamNotFound_ReturnsValidationError()
     {
-        _teamClient.Setup(c => c.TeamExistsAsync(It.IsAny<TeamId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Error.NotFound());
+        _teamExists.Setup(h => h.HandleAsync(It.IsAny<TeamExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)false);
 
         var result = await _handler.HandleAsync(DefaultCommand());
 
@@ -79,9 +81,9 @@ public class AddTeamToSeasonCommandHandlerTests
     [Test]
     public async Task HandleAsync_DivisionNotFound_ReturnsValidationError()
     {
-        _teamClient.Setup(c => c.TeamExistsAsync(It.IsAny<TeamId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success);
-        _leagueClient.Setup(c => c.GetDivisionAsync(It.IsAny<DivisionId>(), It.IsAny<CancellationToken>()))
+        _teamExists.Setup(h => h.HandleAsync(It.IsAny<TeamExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _getDivision.Setup(h => h.HandleAsync(It.IsAny<GetDivisionQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Error.NotFound());
 
         var result = await _handler.HandleAsync(DefaultCommand());
@@ -94,10 +96,10 @@ public class AddTeamToSeasonCommandHandlerTests
     public async Task HandleAsync_DivisionLeagueMismatch_ReturnsValidationError()
     {
         var wrongLeagueId = LeagueId.From(Guid.NewGuid());
-        _teamClient.Setup(c => c.TeamExistsAsync(It.IsAny<TeamId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success);
-        _leagueClient.Setup(c => c.GetDivisionAsync(It.IsAny<DivisionId>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DivisionDetail(
+        _teamExists.Setup(h => h.HandleAsync(It.IsAny<TeamExistsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<bool>)true);
+        _getDivision.Setup(h => h.HandleAsync(It.IsAny<GetDivisionQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ErrorOr<DivisionDetail>)new DivisionDetail(
                 SeasonBuilder.DefaultDivisionId,
                 SeasonBuilder.DefaultConferenceId,
                 wrongLeagueId)); // different league
