@@ -4,6 +4,7 @@ using Grpc.Core;
 using SeasonService.Application.Abstractions.Messaging;
 using SeasonService.Application.Queries;
 using SeasonService.Domain.ValueObjects;
+using SeasonService.Infrastructure.Extensions;
 using DivisionDetail = SeasonService.Application.Queries.DivisionDetail;
 
 namespace SeasonService.Infrastructure.Queries;
@@ -32,9 +33,9 @@ public class GetDivisionQueryHandler(
             return Error.NotFound("Division.NotFound",
                 $"Division {query.DivisionId.Value} was not found.");
         }
-        catch (RpcException ex) when (ex.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded)
+        catch (RpcException ex)
         {
-            return Error.Failure("LeagueService.Unavailable", ex.Status.Detail);
+            return ex.ToError("LeagueService");
         }
     }
 }

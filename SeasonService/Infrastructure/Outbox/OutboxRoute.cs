@@ -47,8 +47,17 @@ internal sealed class OutboxRoute<TEvent>(
             Payload       = @event
         };
 
-        var partitionKey = partitionKeySelector(@event);
-        await publisher.PublishAsync(topic, partitionKey, envelope, ct);
-        return Result.Success;
+        try
+        {
+            var partitionKey = partitionKeySelector(@event);
+            await publisher.PublishAsync(topic, partitionKey, envelope, ct);
+            return Result.Success;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Error.Failure(
+                "OutboxRoute.PublishAsync",
+                $"Failed to publish {typeof(TEvent).Name} to topic '{topic}': {ex.Message}");
+        }
     }
 }
