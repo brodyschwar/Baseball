@@ -9,7 +9,7 @@ using PlayerService.Application.Commands.Player.UpdatePlayerCoreAttributes;
 using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
 
-namespace PlayerService.Tests.Builders;
+namespace PlayerServiceTests.Builders;
 
 public static class ValidCommands
 {

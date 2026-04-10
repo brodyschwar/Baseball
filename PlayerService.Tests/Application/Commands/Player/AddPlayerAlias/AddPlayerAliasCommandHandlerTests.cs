@@ -4,10 +4,10 @@ using Moq;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Commands.Player.AddPlayerAlias;
 using PlayerService.Domain.ValueObjects;
-using PlayerService.Tests.Builders;
+using PlayerServiceTests.Builders;
 using DomainPlayer = PlayerService.Domain.Player.Player;
 
-namespace PlayerService.Tests.Application.Commands.Player.AddPlayerAlias;
+namespace PlayerServiceTests.Application.Commands.Player.AddPlayerAlias;
 
 public class AddPlayerAliasCommandHandlerTests
 {

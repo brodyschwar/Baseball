@@ -1,9 +1,8 @@
 using ErrorOr;
 using PlayerService.Application.Player;
-using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
 
-namespace PlayerService.Tests.Application.Player;
+namespace PlayerServiceTests.Application.Player;
 
 public class PlayerErrorsTests
 {

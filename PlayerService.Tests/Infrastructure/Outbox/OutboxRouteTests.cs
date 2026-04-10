@@ -1,13 +1,11 @@
 using System.Text.Json;
 using Baseball.Messaging.Envelope;
 using Baseball.Messaging.Producer;
-using ErrorOr;
 using Moq;
 using PlayerService.Infrastructure.Abstractions.Outbox;
 using PlayerService.Infrastructure.Outbox;
-using NUnit.Framework;
 
-namespace PlayerService.Tests.Infrastructure.Outbox;
+namespace PlayerServiceTests.Infrastructure.Outbox;
 
 [TestFixture]
 public class OutboxRouteTests

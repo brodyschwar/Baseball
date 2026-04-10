@@ -1,9 +1,8 @@
 using Baseball.Contracts.Player.V1;
 using FluentValidation.TestHelper;
-using NUnit.Framework;
 using PlayerService.Presentation.GRPC.Player.Validators;
 
-namespace PlayerService.Tests.Presentation.GRPC.Player.Validators;
+namespace PlayerServiceTests.Presentation.GRPC.Player.Validators;
 
 [TestFixture]
 public class RegisterPlayerRequestValidatorTests

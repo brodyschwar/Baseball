@@ -4,11 +4,10 @@ using Baseball.Messaging.Producer;
 using ErrorOr;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using NUnit.Framework;
 using PlayerService.Infrastructure.Abstractions.Outbox;
 using PlayerService.Infrastructure.Outbox;
 
-namespace PlayerService.Tests.Infrastructure.Outbox;
+namespace PlayerServiceTests.Infrastructure.Outbox;
 
 [TestFixture]
 public class OutboxMessageDispatcherTests

@@ -1,9 +1,8 @@
 using ErrorOr;
 using Grpc.Core;
-using NUnit.Framework;
 using PlayerService.Presentation.Extensions;
 
-namespace PlayerService.Tests.Presentation.Extensions;
+namespace PlayerServiceTests.Presentation.Extensions;
 
 [TestFixture]
 public class ErrorOrToRpcExceptionTests

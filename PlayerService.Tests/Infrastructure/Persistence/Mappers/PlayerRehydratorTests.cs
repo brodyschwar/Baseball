@@ -1,9 +1,8 @@
 using PlayerService.Domain.Enums;
 using PlayerService.Infrastructure.Persistence.Mappers;
 using PlayerService.Infrastructure.Persistence.PersistenceModels;
-using NUnit.Framework;
 
-namespace PlayerService.Tests.Infrastructure.Persistence.Mappers;
+namespace PlayerServiceTests.Infrastructure.Persistence.Mappers;
 
 [TestFixture]
 public class PlayerRehydratorTests

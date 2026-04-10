@@ -1,9 +1,6 @@
-using Moq;
 using PlayerService.Infrastructure.Outbox;
-using PlayerService.Infrastructure.Abstractions.Outbox;
-using NUnit.Framework;
 
-namespace PlayerService.Tests.Infrastructure.Outbox;
+namespace PlayerServiceTests.Infrastructure.Outbox;
 
 [TestFixture]
 public class PlayerOutboxRouteRegistryTests

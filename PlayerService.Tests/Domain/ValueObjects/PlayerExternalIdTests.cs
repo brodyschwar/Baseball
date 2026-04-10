@@ -2,7 +2,7 @@ using PlayerService.Domain;
 using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
 
-namespace PlayerService.Tests.Domain.ValueObjects;
+namespace PlayerServiceTests.Domain.ValueObjects;
 
 [TestFixture]
 public class PlayerExternalIdTests

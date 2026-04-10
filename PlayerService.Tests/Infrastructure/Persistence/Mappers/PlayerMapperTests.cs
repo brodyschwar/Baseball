@@ -2,11 +2,9 @@ using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
 using PlayerService.Infrastructure.Persistence.Mappers;
 using PlayerService.Infrastructure.Persistence.PersistenceModels;
-using PlayerService.Tests.Builders;
-using NUnit.Framework;
-using DomainPlayer = PlayerService.Domain.Player.Player;
+using PlayerServiceTests.Builders;
 
-namespace PlayerService.Tests.Infrastructure.Persistence.Mappers;
+namespace PlayerServiceTests.Infrastructure.Persistence.Mappers;
 
 [TestFixture]
 public class PlayerMapperTests

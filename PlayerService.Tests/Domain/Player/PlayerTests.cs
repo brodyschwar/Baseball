@@ -3,9 +3,9 @@ using PlayerService.Domain.Enums;
 using PlayerService.Domain.Events;
 using PlayerService.Domain.Player;
 using PlayerService.Domain.ValueObjects;
-using PlayerService.Tests.Builders;
+using PlayerServiceTests.Builders;
 
-namespace PlayerService.Tests.Domain.Player;
+namespace PlayerServiceTests.Domain.Player;
 
 [TestFixture]
 public class PlayerTests

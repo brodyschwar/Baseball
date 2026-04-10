@@ -1,17 +1,13 @@
-using ErrorOr;
 using Moq;
-using PlayerService.Application.Player;
 using PlayerService.Domain.ValueObjects;
 using PlayerService.Infrastructure.Abstractions;
 using PlayerService.Infrastructure.Abstractions.Mapping;
 using PlayerService.Infrastructure.Abstractions.Outbox;
 using PlayerService.Infrastructure.Persistence.PersistenceModels;
 using PlayerService.Infrastructure.Repositories;
-using PlayerService.Tests.Builders;
-using NUnit.Framework;
 using DomainPlayer = PlayerService.Domain.Player.Player;
 
-namespace PlayerService.Tests.Infrastructure.Repositories;
+namespace PlayerServiceTests.Infrastructure.Repositories;
 
 [TestFixture]
 public class PlayerRepositoryTests

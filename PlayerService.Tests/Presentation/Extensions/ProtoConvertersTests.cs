@@ -1,11 +1,8 @@
 using Baseball.Contracts.Player.V1;
-using NUnit.Framework;
-using PlayerService.Domain.Enums;
 using PlayerService.Presentation.Extensions;
 using DomainEnums = PlayerService.Domain.Enums;
-using DomainVo = PlayerService.Domain.ValueObjects;
 
-namespace PlayerService.Tests.Presentation.Extensions;
+namespace PlayerServiceTests.Presentation.Extensions;
 
 [TestFixture]
 public class ProtoConvertersTests

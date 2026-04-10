@@ -4,10 +4,10 @@ using Moq;
 using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Commands.Player.UpdatePlayerCoreAttributes;
 using PlayerService.Domain.ValueObjects;
-using PlayerService.Tests.Builders;
+using PlayerServiceTests.Builders;
 using DomainPlayer = PlayerService.Domain.Player.Player;
 
-namespace PlayerService.Tests.Application.Commands.Player.UpdatePlayerCoreAttributes;
+namespace PlayerServiceTests.Application.Commands.Player.UpdatePlayerCoreAttributes;
 
 public class UpdatePlayerCoreAttributesCommandHandlerTests
 {

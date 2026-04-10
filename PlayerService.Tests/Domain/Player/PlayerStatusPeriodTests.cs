@@ -3,7 +3,7 @@ using PlayerService.Domain.Enums;
 using PlayerService.Domain.Player;
 using PlayerService.Domain.ValueObjects;
 
-namespace PlayerService.Tests.Domain.Player;
+namespace PlayerServiceTests.Domain.Player;
 
 [TestFixture]
 public class PlayerStatusPeriodTests

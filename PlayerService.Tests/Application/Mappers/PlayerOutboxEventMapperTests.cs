@@ -5,7 +5,7 @@ using PlayerService.Domain.Events;
 using PlayerService.Domain.ValueObjects;
 using Contract = Baseball.Contracts.Player.Events;
 
-namespace PlayerService.Tests.Application.Mappers;
+namespace PlayerServiceTests.Application.Mappers;
 
 public class PlayerOutboxEventMapperTests
 {

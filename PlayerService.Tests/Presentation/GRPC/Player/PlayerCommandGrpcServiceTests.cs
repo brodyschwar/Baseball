@@ -3,13 +3,12 @@ using ErrorOr;
 using FluentValidation;
 using Grpc.Core;
 using Moq;
-using NUnit.Framework;
 using PlayerService.Application.Abstractions.Messaging;
 using PlayerService.Application.Commands.Player.RegisterPlayer;
 using PlayerService.Domain.ValueObjects;
 using PlayerService.Presentation.GRPC.Player;
 
-namespace PlayerService.Tests.Presentation.GRPC.Player;
+namespace PlayerServiceTests.Presentation.GRPC.Player;
 
 [TestFixture]
 public class PlayerCommandGrpcServiceTests

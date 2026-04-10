@@ -1,4 +1,4 @@
-namespace PlayerService.Tests.Infrastructure.Outbox;
+namespace PlayerServiceTests.Infrastructure.Outbox;
 
 /// <summary>
 /// <see cref="PlayerService.Infrastructure.Outbox.OutboxPoller"/> now claims rows with

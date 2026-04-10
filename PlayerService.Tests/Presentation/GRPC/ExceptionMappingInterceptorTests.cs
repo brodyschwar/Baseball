@@ -1,10 +1,9 @@
 using Grpc.Core;
 using Moq;
-using NUnit.Framework;
 using PlayerService.Domain;
 using PlayerService.Presentation.GRPC;
 
-namespace PlayerService.Tests.Presentation.GRPC;
+namespace PlayerServiceTests.Presentation.GRPC;
 
 [TestFixture]
 public class ExceptionMappingInterceptorTests

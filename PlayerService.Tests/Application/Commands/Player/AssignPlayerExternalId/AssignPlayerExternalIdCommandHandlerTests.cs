@@ -5,10 +5,10 @@ using PlayerService.Application.Abstractions.Repositories;
 using PlayerService.Application.Commands.Player.AssignPlayerExternalId;
 using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
-using PlayerService.Tests.Builders;
+using PlayerServiceTests.Builders;
 using DomainPlayer = PlayerService.Domain.Player.Player;
 
-namespace PlayerService.Tests.Application.Commands.Player.AssignPlayerExternalId;
+namespace PlayerServiceTests.Application.Commands.Player.AssignPlayerExternalId;
 
 public class AssignPlayerExternalIdCommandHandlerTests
 {

@@ -1,15 +1,13 @@
 using Baseball.Contracts.Player.V1;
 using ErrorOr;
-using FluentValidation;
 using Grpc.Core;
 using Moq;
-using NUnit.Framework;
 using PlayerService.Application.Abstractions.Messaging;
 using PlayerService.Presentation.GRPC.Player;
 using PlayerService.Presentation.GRPC.Player.GetPlayerById;
 using PV = PlayerService.Presentation.GRPC.Player.Validators;
 
-namespace PlayerService.Tests.Presentation.GRPC.Player;
+namespace PlayerServiceTests.Presentation.GRPC.Player;
 
 [TestFixture]
 public class PlayerQueryGrpcServiceTests

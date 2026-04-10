@@ -2,7 +2,7 @@ using PlayerService.Domain.Enums;
 using PlayerService.Domain.Player;
 using PlayerService.Domain.ValueObjects;
 
-namespace PlayerService.Tests.Builders;
+namespace PlayerServiceTests.Builders;
 
 public static class PlayerBuilder
 {

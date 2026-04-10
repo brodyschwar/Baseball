@@ -1,14 +1,13 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using PlayerService.Domain;
 using PlayerService.Infrastructure.Abstractions;
 using PlayerService.Infrastructure.Abstractions.Outbox;
 using PlayerService.Infrastructure.Persistence;
 using PlayerService.Infrastructure.Persistence.PersistenceModels;
-using Microsoft.EntityFrameworkCore;
-using NUnit.Framework;
 
-namespace PlayerService.Tests.Infrastructure.Outbox;
+namespace PlayerServiceTests.Infrastructure.Outbox;
 
 [TestFixture]
 public class OutboxWriterTests

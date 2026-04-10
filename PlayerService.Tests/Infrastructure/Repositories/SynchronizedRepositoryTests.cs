@@ -4,9 +4,8 @@ using PlayerService.Domain;
 using PlayerService.Infrastructure.Abstractions.Mapping;
 using PlayerService.Infrastructure.Abstractions.Outbox;
 using PlayerService.Infrastructure.Repositories;
-using NUnit.Framework;
 
-namespace PlayerService.Tests.Infrastructure.Repositories;
+namespace PlayerServiceTests.Infrastructure.Repositories;
 
 [TestFixture]
 public class SynchronizedRepositoryTests
