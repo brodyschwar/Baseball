@@ -107,6 +107,18 @@ public sealed class ImportRowRepository
         if (minPriority is null)
             return [];
 
+        // Block forward progress if any Failed rows exist at a lower priority than the
+        // current batch target. Per spec: failed lower-priority rows must be retried or
+        // deliberately skipped before higher-priority rows are dispatched.
+        var blockedByFailures = await _dbContext.ImportRows
+            .AnyAsync(r => processingJobIds.Contains(r.ImportJobId) &&
+                           r.Status == ImportRowStatus.Failed.ToString() &&
+                           r.Priority < minPriority.Value,
+                     cancellationToken);
+
+        if (blockedByFailures)
+            return [];
+
         // Return Pending rows at the minimum unblocked priority only.
         var models = await _dbContext.ImportRows
             .Where(r => processingJobIds.Contains(r.ImportJobId) &&
