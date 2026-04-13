@@ -24,6 +24,18 @@ Domain events raised by `ImportJob` and `ImportRow` aggregates are **not** publi
 
 **Stack:** .NET 10, PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). gRPC client packages for League, Team, Stadium, Season, and Player services (from `Baseball.Contracts.*`) are referenced only in Infrastructure.
 
+**Outbound gRPC endpoints** — ImportService calls sibling services on their HTTP/2 gRPC ports (configure under `ServiceEndpoints` in `appsettings.json`):
+
+| Service | gRPC address |
+|---|---|
+| LeagueService | `http://localhost:5100` |
+| PlayerService | `http://localhost:5200` |
+| TeamService | `http://localhost:5300` |
+| StadiumService | `http://localhost:5400` |
+| SeasonService | `http://localhost:5500` |
+
+ImportService itself has **no gRPC listener** — it is HTTP/1.1 only (Minimal API). No Kestrel endpoint configuration is required.
+
 ---
 
 ## Domain Model

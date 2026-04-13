@@ -11,7 +11,7 @@ public class LeagueStructureConfiguration : IEntityTypeConfiguration<LeagueStruc
         builder.ToTable("league_structures");
         builder.HasKey(s => s.Id);
 
-        builder.Property(s => s.Id).HasColumnName("id");
+        builder.Property(s => s.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(s => s.LeagueId).HasColumnName("league_id");
         builder.Property(s => s.EffectiveFrom).HasColumnName("effective_from").IsRequired();
         builder.Property(s => s.EffectiveTo).HasColumnName("effective_to");

@@ -11,7 +11,7 @@ public class ConferenceConfiguration : IEntityTypeConfiguration<ConferencePersis
         builder.ToTable("conferences");
         builder.HasKey(c => c.Id);
 
-        builder.Property(c => c.Id).HasColumnName("id");
+        builder.Property(c => c.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(c => c.StructureId).HasColumnName("structure_id");
         builder.Property(c => c.LeagueId).HasColumnName("league_id");
         builder.Property(c => c.Name).HasColumnName("name").HasMaxLength(128).IsRequired();

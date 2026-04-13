@@ -11,6 +11,12 @@ public class UpdateStadiumAttributesRequestValidator : AbstractValidator<UpdateS
             .NotEmpty().WithMessage("stadium_id is required.")
             .Must(id => Guid.TryParse(id, out _)).WithMessage("stadium_id must be a valid GUID.");
 
+        RuleFor(r => r)
+            .Must(r => r.Name is not null || r.HasPlayingSurface || r.Capacity is not null ||
+                       r.ClearCapacity || r.Dimensions is not null || r.ClearDimensions)
+            .WithMessage("at least one attribute must be provided.")
+            .OverridePropertyName("request");
+
         RuleFor(r => r.Name)
             .Must(n => n is null || !string.IsNullOrWhiteSpace(n))
             .WithMessage("name must not be empty when provided.");

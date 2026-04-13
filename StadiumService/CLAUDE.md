@@ -10,9 +10,18 @@ Out of scope: game schedules (Season Service), weather data (future service), ga
 
 **Clean Architecture + DDD + CQRS**, per the repo-wide conventions in the root `CLAUDE.md`. Dependency rule: Presentation → Application → Domain (zero framework refs). Infrastructure depends on Application abstractions only.
 
-**Tech stack:** .NET 10, gRPC (`Grpc.AspNetCore`), PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). Outbox → Kafka via `OutboxPollingPublisher`.
+**Tech stack:** .NET 10, gRPC (`Grpc.AspNetCore`) + JSON transcoding (`Microsoft.AspNetCore.Grpc.JsonTranscoding`), PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). Outbox → Kafka via `OutboxPollingPublisher`.
 
 **No auth, no multi-tenancy.** Interceptor chain is `ExceptionMappingInterceptor` only.
+
+**Ports:**
+
+| Endpoint | URL | Protocol |
+|---|---|---|
+| gRPC | `http://localhost:5400` | HTTP/2 |
+| REST / JSON transcoding | `http://localhost:5401` | HTTP/1.1 |
+
+See root CLAUDE.md → *Kestrel endpoint configuration* for the dual-endpoint rationale.
 
 Use `PlayerService` as the reference implementation for layer structure, persistence conventions, and outbox wiring. Use `TeamService` for the external-ID pattern. Unlike both of those services, StadiumService has no alias ledger and no temporal identity periods — it is a simpler aggregate.
 

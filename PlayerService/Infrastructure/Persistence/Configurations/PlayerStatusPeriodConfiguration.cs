@@ -11,7 +11,7 @@ public class PlayerStatusPeriodConfiguration : IEntityTypeConfiguration<PlayerSt
         builder.ToTable("player_status_periods");
         builder.HasKey(s => s.Id);
 
-        builder.Property(s => s.Id).HasColumnName("id");
+        builder.Property(s => s.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(s => s.PlayerId).HasColumnName("player_id");
         builder.Property(s => s.Status).HasColumnName("status").IsRequired();
         builder.Property(s => s.EffectiveFrom).HasColumnName("effective_from").IsRequired();

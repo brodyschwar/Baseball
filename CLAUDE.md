@@ -176,6 +176,42 @@ The Domain layer has **zero** framework references. Application depends only on 
 - **gRPC services** are thin: they translate proto requests into commands/queries, dispatch via the in-house dispatcher, and translate `ErrorOr<T>` results back into proto responses or `RpcException`s.
 - **Interceptor pipeline:** `AuthInterceptor` → (optional `TenantInterceptor`) → `ExceptionMappingInterceptor`. The exception mapper converts `ErrorOr` errors into the appropriate gRPC `StatusCode` (`NotFound` → `NOT_FOUND`, `Validation` → `INVALID_ARGUMENT`, `Conflict` → `ALREADY_EXISTS`, `Unauthorized` → `PERMISSION_DENIED`, etc.).
 - This repository is **single-tenant** (these are global baseball reference facts, not multi-tenant SaaS data) — so unlike `FinancialReferences`, no `TenantInterceptor` and no RLS. Auth is still required for write commands; reads may be open or `Authenticated` depending on the service.
+- **JSON transcoding** is enabled via `Microsoft.AspNetCore.Grpc.JsonTranscoding` (`AddGrpcJsonTranscoding()` in the Presentation DI) and HTTP annotations on every RPC in the proto. This allows REST clients to call any RPC with standard HTTP verbs and JSON bodies.
+
+### Kestrel endpoint configuration (dual-port)
+
+Every gRPC service in this repo listens on **two separate ports** — one HTTP/2-only for gRPC and one HTTP/1.1-only for JSON transcoding. A single port cannot serve both protocols without TLS (Kestrel's HTTP/2 without TLS requires the connection to be HTTP/2 from the start, which breaks HTTP/1.1 REST clients).
+
+`appsettings.json` pattern — copy for every new service, substituting the correct port numbers:
+
+```json
+"Kestrel": {
+  "Endpoints": {
+    "Grpc": {
+      "Url": "http://localhost:XXXX",
+      "Protocols": "Http2"
+    },
+    "Rest": {
+      "Url": "http://localhost:YYYY",
+      "Protocols": "Http1"
+    }
+  }
+}
+```
+
+**Do not use `EndpointDefaults: Http2`** — that forces the single listener to HTTP/2 only and breaks transcoding.
+
+**Cross-service gRPC clients must point at the gRPC port**, not the REST port. Configure this in `appsettings.json` under `ServiceEndpoints` in the consuming service.
+
+**Port assignments:**
+
+| Service | gRPC (HTTP/2) | REST / Transcoding (HTTP/1) |
+|---|---|---|
+| LeagueService | 5100 | 5101 |
+| PlayerService | 5200 | 5201 |
+| TeamService | 5300 | 5301 |
+| StadiumService | 5400 | 5401 |
+| SeasonService | 5500 | 5501 |
 
 ### Dependency injection
 

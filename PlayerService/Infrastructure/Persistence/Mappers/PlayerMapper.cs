@@ -46,7 +46,11 @@ public sealed class PlayerMapper : IMapper<DomainPlayer, PlayerPersistenceModel>
         var desired = aggregate.Aliases.ToDictionary(a => a.Id.Value);
 
         // Drop aliases that no longer exist on the aggregate.
-        model.Aliases.RemoveAll(existing => !desired.ContainsKey(existing.Id));
+        // Use Remove() per item, not RemoveAll() — RemoveAll() bypasses EF Core's
+        // relationship tracking and causes subsequent Add() calls to be treated as
+        // Modified (UPDATE) instead of Added (INSERT), producing a concurrency exception.
+        foreach (var toRemove in model.Aliases.Where(e => !desired.ContainsKey(e.Id)).ToList())
+            model.Aliases.Remove(toRemove);
 
         // Update survivors in place so EF tracks them as modified, not deleted+inserted.
         foreach (var existing in model.Aliases)
@@ -80,7 +84,8 @@ public sealed class PlayerMapper : IMapper<DomainPlayer, PlayerPersistenceModel>
     {
         var desired = aggregate.StatusHistory.ToDictionary(p => p.Id.Value);
 
-        model.StatusPeriods.RemoveAll(existing => !desired.ContainsKey(existing.Id));
+        foreach (var toRemove in model.StatusPeriods.Where(e => !desired.ContainsKey(e.Id)).ToList())
+            model.StatusPeriods.Remove(toRemove);
 
         foreach (var existing in model.StatusPeriods)
         {
@@ -111,7 +116,8 @@ public sealed class PlayerMapper : IMapper<DomainPlayer, PlayerPersistenceModel>
         // External ids have a composite (PlayerId, Source) key — diff by Source.
         var desired = aggregate.ExternalIds.ToDictionary(e => (int)e.Source);
 
-        model.ExternalIds.RemoveAll(existing => !desired.ContainsKey(existing.Source));
+        foreach (var toRemove in model.ExternalIds.Where(e => !desired.ContainsKey(e.Source)).ToList())
+            model.ExternalIds.Remove(toRemove);
 
         foreach (var existing in model.ExternalIds)
         {

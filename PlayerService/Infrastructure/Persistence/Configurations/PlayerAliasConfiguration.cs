@@ -11,7 +11,7 @@ public class PlayerAliasConfiguration : IEntityTypeConfiguration<PlayerAliasPers
         builder.ToTable("player_aliases");
         builder.HasKey(a => a.Id);
 
-        builder.Property(a => a.Id).HasColumnName("id");
+        builder.Property(a => a.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(a => a.PlayerId).HasColumnName("player_id");
         builder.Property(a => a.Value).HasColumnName("value").HasMaxLength(256).IsRequired();
         builder.Property(a => a.NormalizedValue).HasColumnName("normalized_value").HasMaxLength(256).IsRequired();

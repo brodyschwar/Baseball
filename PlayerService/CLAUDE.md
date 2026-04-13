@@ -10,9 +10,18 @@ Out of scope: rosters, team affiliation history, in-game stats, weight/physical-
 
 **Clean Architecture + DDD + CQRS**, per the repo-wide conventions in the root `CLAUDE.md`. Dependency rule: Presentation → Application → Domain (zero framework refs). Infrastructure depends on Application abstractions only.
 
-**Tech stack:** .NET 10, gRPC (`Grpc.AspNetCore`), PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). Outbox → Kafka via `OutboxPollingPublisher`.
+**Tech stack:** .NET 10, gRPC (`Grpc.AspNetCore`) + JSON transcoding (`Microsoft.AspNetCore.Grpc.JsonTranscoding`), PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). Outbox → Kafka via `OutboxPollingPublisher`.
 
 **No auth, no multi-tenancy.** Single-tenant repo; all data is global baseball reference. Interceptor chain is `ExceptionMappingInterceptor` only.
+
+**Ports:**
+
+| Endpoint | URL | Protocol |
+|---|---|---|
+| gRPC | `http://localhost:5200` | HTTP/2 |
+| REST / JSON transcoding | `http://localhost:5201` | HTTP/1.1 |
+
+See root CLAUDE.md → *Kestrel endpoint configuration* for the dual-endpoint rationale.
 
 ---
 

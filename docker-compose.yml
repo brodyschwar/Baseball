@@ -143,13 +143,15 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=baseball_stadiums;Username=postgres;Password=postgres"
       Kafka__BootstrapServers: "kafka:9092"
       OutboxPolling__PollingIntervalSeconds: "5"
       OutboxPolling__BatchSize: "100"
+      Kestrel__Endpoints__Grpc__Url: "http://+:5400"
+      Kestrel__Endpoints__Rest__Url: "http://+:5401"
     ports:
-      - "5064:8080"
+      - "5400:5400"
+      - "5401:5401"
 
   league-service:
     build:
@@ -215,7 +217,7 @@ services:
       # Cross-service gRPC endpoints (compose-internal names)
       ServiceEndpoints__League: "http://league-service:8080"
       ServiceEndpoints__Team: "http://team-service:8080"
-      ServiceEndpoints__Stadium: "http://stadium-service:8080"
+      ServiceEndpoints__Stadium: "http://stadium-service:5400"
     ports:
       - "5066:8080"
 

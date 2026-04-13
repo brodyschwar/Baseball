@@ -10,9 +10,18 @@ Out of scope: league/division membership (Season Service), roster (future Roster
 
 **Clean Architecture + DDD + CQRS**, per the repo-wide conventions in the root `CLAUDE.md`. Dependency rule: Presentation → Application → Domain (zero framework refs). Infrastructure depends on Application abstractions only.
 
-**Tech stack:** .NET 10, gRPC (`Grpc.AspNetCore`), PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). Outbox → Kafka via `OutboxPollingPublisher`.
+**Tech stack:** .NET 10, gRPC (`Grpc.AspNetCore`) + JSON transcoding (`Microsoft.AspNetCore.Grpc.JsonTranscoding`), PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). Outbox → Kafka via `OutboxPollingPublisher`.
 
 **Auth / tenancy:** No auth, no multi-tenancy. Interceptor chain is `ExceptionMappingInterceptor` only.
+
+**Ports:**
+
+| Endpoint | URL | Protocol |
+|---|---|---|
+| gRPC | `http://localhost:5300` | HTTP/2 |
+| REST / JSON transcoding | `http://localhost:5301` | HTTP/1.1 |
+
+See root CLAUDE.md → *Kestrel endpoint configuration* for the dual-endpoint rationale.
 
 **Reference implementation:** Use `PlayerService` as the reference — same layer structure, same conventions for persistence models, mappers, rehydrators, outbox, test layout, etc.
 

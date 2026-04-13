@@ -6,6 +6,25 @@ See the **root `CLAUDE.md`** for architecture conventions (Clean Architecture, C
 
 ---
 
+## Architecture
+
+**Tech stack:** .NET 10, gRPC (`Grpc.AspNetCore`) + JSON transcoding (`Microsoft.AspNetCore.Grpc.JsonTranscoding`), PostgreSQL via EF Core 10 (Npgsql), `ErrorOr`, `FluentValidation`, Serilog. In-house CQRS dispatcher (no MediatR). Outbox → Kafka via `OutboxPollingPublisher`.
+
+**No auth, no multi-tenancy.** Single `ExceptionMappingInterceptor` in the gRPC pipeline.
+
+**Ports:**
+
+| Endpoint | URL | Protocol |
+|---|---|---|
+| gRPC | `http://localhost:5100` | HTTP/2 |
+| REST / JSON transcoding | `http://localhost:5101` | HTTP/1.1 |
+
+Cross-service callers (e.g., SeasonService) connect to the gRPC port (5100). REST/curl testing uses the transcoding port (5101). See root CLAUDE.md → *Kestrel endpoint configuration* for the rationale.
+
+**Database:** `baseball_leagues`
+
+---
+
 ## Domain Model
 
 ### Aggregate: `League : AggregateRoot<LeagueId>`

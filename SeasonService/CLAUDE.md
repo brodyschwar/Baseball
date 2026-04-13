@@ -10,9 +10,26 @@ Out of scope: live game results, box scores, play-by-play, roster management, pl
 
 **Clean Architecture + DDD + CQRS**, per the repo-wide conventions in root CLAUDE.md. Dependency rule: Domain ← Application ← Infrastructure ← Presentation.
 
-**Tech stack:** .NET 10 / C#, PostgreSQL via Npgsql EF Core 10, gRPC (`Grpc.AspNetCore`), Serilog, FluentValidation, ErrorOr.
+**Tech stack:** .NET 10 / C#, PostgreSQL via Npgsql EF Core 10, gRPC (`Grpc.AspNetCore`) + JSON transcoding (`Microsoft.AspNetCore.Grpc.JsonTranscoding`), Serilog, FluentValidation, ErrorOr.
 
 **Auth / tenancy:** No auth interceptor. Reads are open; write auth deferred to a later phase. Single-tenant (global baseball reference data). Single `ExceptionMappingInterceptor` in the gRPC pipeline.
+
+**Ports:**
+
+| Endpoint | URL | Protocol |
+|---|---|---|
+| gRPC | `http://localhost:5500` | HTTP/2 |
+| REST / JSON transcoding | `http://localhost:5501` | HTTP/1.1 |
+
+See root CLAUDE.md → *Kestrel endpoint configuration* for the dual-endpoint rationale.
+
+**Cross-service gRPC endpoints** (configured under `ServiceEndpoints` in `appsettings.json`):
+
+| Service | gRPC address |
+|---|---|
+| LeagueService | `http://localhost:5100` |
+| TeamService | `http://localhost:5300` |
+| StadiumService | `http://localhost:5400` |
 
 **Notable deviations from root conventions:**
 - **Two aggregate roots** instead of one: `Season` (owns `TeamSeason` child entities) and `ScheduledGame` (standalone). See Design Notes.

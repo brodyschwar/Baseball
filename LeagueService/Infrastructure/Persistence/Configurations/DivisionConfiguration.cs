@@ -11,7 +11,7 @@ public class DivisionConfiguration : IEntityTypeConfiguration<DivisionPersistenc
         builder.ToTable("divisions");
         builder.HasKey(d => d.Id);
 
-        builder.Property(d => d.Id).HasColumnName("id");
+        builder.Property(d => d.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(d => d.ConferenceId).HasColumnName("conference_id");
         builder.Property(d => d.StructureId).HasColumnName("structure_id");
         builder.Property(d => d.LeagueId).HasColumnName("league_id");
