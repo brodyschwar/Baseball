@@ -4,4 +4,4 @@ public record DivisionRowDto(
     string ExternalId,
     string Name,
     string ConferenceExternalId,
-    DateOnly EffectiveFrom);
+    DateOnly EffectiveFrom) : IHasExternalId;

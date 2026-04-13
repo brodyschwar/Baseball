@@ -36,6 +36,9 @@ public static class ImportJobEndpoints
         return app;
     }
 
+    private static readonly HashSet<string> AllowedCsvContentTypes =
+        ["text/csv", "application/csv", "text/plain"];
+
     private static async Task<IResult> UploadAsync(
         IFormFile file,
         string entityType,
@@ -44,6 +47,10 @@ public static class ImportJobEndpoints
         ICommandDispatcher dispatcher,
         CancellationToken ct)
     {
+        var contentType = file.ContentType?.Split(';')[0].Trim().ToLowerInvariant();
+        if (contentType is null || !AllowedCsvContentTypes.Contains(contentType))
+            return Results.BadRequest(new { error = "File must be a CSV (content-type: text/csv, application/csv, or text/plain)." });
+
         if (!Enum.TryParse<EntityType>(entityType, ignoreCase: true, out var parsedEntityType))
             return Results.BadRequest(new { error = $"Unknown entityType: '{entityType}'." });
 

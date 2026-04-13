@@ -21,4 +21,4 @@ public record StadiumRowDto(
     int? DimRightCenter,
     int? DimRightField,
     string? RetrosheetId,
-    string? MlbStatsApiId);
+    string? MlbStatsApiId) : IHasExternalId;

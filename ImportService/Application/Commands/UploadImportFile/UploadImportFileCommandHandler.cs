@@ -4,6 +4,7 @@ using ErrorOr;
 using ImportService.Application.Abstractions.Messaging;
 using ImportService.Application.Abstractions.Parsing;
 using ImportService.Application.Abstractions.Repositories;
+using ImportService.Application.RowDtos;
 using ImportService.Domain.ImportJob;
 using ImportService.Domain.ImportRow;
 using ImportService.Domain.ValueObjects;
@@ -76,9 +77,6 @@ public class UploadImportFileCommandHandler(
         return job.Id;
     }
 
-    private static string GetExternalId(object dto)
-    {
-        var prop = dto.GetType().GetProperty("ExternalId");
-        return prop?.GetValue(dto) as string ?? string.Empty;
-    }
+    private static string GetExternalId(object dto) =>
+        dto is IHasExternalId hasId ? hasId.ExternalId : string.Empty;
 }

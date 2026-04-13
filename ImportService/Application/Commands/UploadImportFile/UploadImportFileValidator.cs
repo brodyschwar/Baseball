@@ -7,7 +7,10 @@ public class UploadImportFileValidator : AbstractValidator<UploadImportFileComma
     public UploadImportFileValidator()
     {
         RuleFor(c => c.FileName)
-            .NotEmpty().WithMessage("FileName is required.");
+            .NotEmpty().WithMessage("FileName is required.")
+            .MaximumLength(255).WithMessage("FileName must not exceed 255 characters.")
+            .Must(f => !f.Contains('/') && !f.Contains('\\') && !f.Contains('\0'))
+            .WithMessage("FileName must not contain path separators or null bytes.");
 
         RuleFor(c => c.CsvStream)
             .NotNull().WithMessage("CsvStream is required.");
