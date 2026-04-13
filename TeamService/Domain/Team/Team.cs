@@ -342,6 +342,9 @@ public class Team : AggregateRoot<TeamId>
 
         if (alias.IsPrimary) return Result.Success;
 
+        if (alias.NormalizedValue != NameNormalization.Normalize(CurrentFullName))
+            return TeamDomainErrors.AliasMismatchesCurrentIdentity;
+
         var demoted = _aliases.SingleOrDefault(a => a.IsPrimary);
         if (demoted is null) return TeamDomainErrors.PrimaryAliasInvariantViolated;
         demoted.Demote();

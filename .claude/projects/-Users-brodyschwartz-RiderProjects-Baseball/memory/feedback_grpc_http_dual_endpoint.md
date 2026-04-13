@@ -19,4 +19,17 @@ Use named `Kestrel.Endpoints` in `appsettings.json` instead of `EndpointDefaults
 }
 ```
 
+In docker-compose, `appsettings.json` uses `localhost` which binds loopback-only inside Docker. Override via env vars to bind all interfaces and map the ports explicitly — matching the `stadium-service` pattern:
+
+```yaml
+environment:
+  Kestrel__Endpoints__Grpc__Url: "http://+:XXXX"
+  Kestrel__Endpoints__Rest__Url: "http://+:YYYY"
+ports:
+  - "XXXX:XXXX"
+  - "YYYY:YYYY"
+```
+
+Do NOT use `ASPNETCORE_URLS: http://+:8080` with a single `5063:8080` mapping when Kestrel named endpoints are configured — the named endpoints override ASPNETCORE_URLS and the single-port mapping becomes unreachable.
+
 Cross-service gRPC calls (e.g., SeasonService calling LeagueService) must point to the `Http2` gRPC port, not the REST port. Update `ServiceEndpoints` in the calling service's `appsettings.json` accordingly.

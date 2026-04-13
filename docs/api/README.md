@@ -2,23 +2,23 @@
 
 This directory documents the API surface for each Baseball reference-data service. It is the primary context document for frontend agents building against these services.
 
-Each service exposes a **single port** that serves both:
-- **Native gRPC** (HTTP/2, binary protobuf) — use a generated gRPC client
-- **HTTP/JSON transcoding** — plain REST/JSON on the same port, enabled via `google.api.http` annotations and `Microsoft.AspNetCore.Grpc.JsonTranscoding`
+Each service exposes **two separate ports**:
+- **Native gRPC** (HTTP/2, binary protobuf) — connect to the **gRPC port**, use a generated gRPC client
+- **HTTP/JSON transcoding** — plain REST/JSON via `google.api.http` annotations and `Microsoft.AspNetCore.Grpc.JsonTranscoding`, connect to the **REST port**
 
-No gateway or proxy is required. Both protocols share the same port.
+A single port cannot serve both protocols without TLS. The gRPC port is HTTP/2-only; the REST port is HTTP/1.1-only. No gateway is required — both endpoints are served directly by the service.
 
 ---
 
 ## Services
 
-| Service | Local port (Docker) | Proto file | Detail |
-|---|---|---|---|
-| Player | `localhost:5062` | [`protos/player/v1/player_service.proto`](../../../Baseball.Contracts/protos/player/v1/player_service.proto) | [player-service.md](./player-service.md) |
-| Team | `localhost:5063` | [`protos/team/v1/team_service.proto`](../../../Baseball.Contracts/protos/team/v1/team_service.proto) | [team-service.md](./team-service.md) |
-| Stadium | `localhost:5064` | [`protos/stadium/v1/stadium_service.proto`](../../../Baseball.Contracts/protos/stadium/v1/stadium_service.proto) | [stadium-service.md](./stadium-service.md) |
-| League | `localhost:5065` | [`protos/league/v1/league_service.proto`](../../../Baseball.Contracts/protos/league/v1/league_service.proto) | [league-service.md](./league-service.md) |
-| Season | `localhost:5066` | [`protos/season/v1/season_service.proto`](../../../Baseball.Contracts/protos/season/v1/season_service.proto) | [season-service.md](./season-service.md) |
+| Service | gRPC port (Docker) | REST port (Docker) | Proto file | Detail |
+|---|---|---|---|---|
+| Player | `localhost:5200` | `localhost:5201` | [`protos/player/v1/player_service.proto`](../../../Baseball.Contracts/protos/player/v1/player_service.proto) | [player-service.md](./player-service.md) |
+| Team | `localhost:5300` | `localhost:5301` | [`protos/team/v1/team_service.proto`](../../../Baseball.Contracts/protos/team/v1/team_service.proto) | [team-service.md](./team-service.md) |
+| Stadium | `localhost:5400` | `localhost:5401` | [`protos/stadium/v1/stadium_service.proto`](../../../Baseball.Contracts/protos/stadium/v1/stadium_service.proto) | [stadium-service.md](./stadium-service.md) |
+| League | `localhost:5100` | `localhost:5101` | [`protos/league/v1/league_service.proto`](../../../Baseball.Contracts/protos/league/v1/league_service.proto) | [league-service.md](./league-service.md) |
+| Season | `localhost:5500` | `localhost:5501` | [`protos/season/v1/season_service.proto`](../../../Baseball.Contracts/protos/season/v1/season_service.proto) | [season-service.md](./season-service.md) |
 
 Proto files live in the companion repository at `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/`.
 
@@ -26,12 +26,12 @@ Proto files live in the companion repository at `/Users/brodyschwartz/RiderProje
 
 ## Calling via HTTP/JSON
 
-Set `Content-Type: application/json` and `Accept: application/json`. The base URL for every service is `http://localhost:<port>`.
+Set `Content-Type: application/json` and `Accept: application/json`. Use the **REST port** for every service (see table above).
 
 Example:
 
 ```
-GET http://localhost:5062/api/v1/players/3fa85f64-5717-4562-b3fc-2c963f66afa6
+GET http://localhost:5201/api/v1/players/3fa85f64-5717-4562-b3fc-2c963f66afa6
 Accept: application/json
 ```
 
@@ -39,7 +39,7 @@ Accept: application/json
 
 ## Calling via gRPC
 
-gRPC method names follow the pattern:
+Use the **gRPC port** for every service (see table above). gRPC method names follow the pattern:
 
 ```
 /<proto-package>.<ServiceName>/<MethodName>

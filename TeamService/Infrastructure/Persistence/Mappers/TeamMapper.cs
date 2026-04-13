@@ -29,7 +29,11 @@ public sealed class TeamMapper : IMapper<DomainTeam, TeamPersistenceModel>
     {
         var desired = aggregate.IdentityHistory.ToDictionary(p => p.Id.Value);
 
-        model.IdentityPeriods.RemoveAll(existing => !desired.ContainsKey(existing.Id));
+        // Use Remove() per item, not RemoveAll() — RemoveAll() bypasses EF Core's
+        // relationship tracking and causes subsequent Add() calls to be treated as
+        // Modified (UPDATE) instead of Added (INSERT), producing a concurrency exception.
+        foreach (var toRemove in model.IdentityPeriods.Where(p => !desired.ContainsKey(p.Id)).ToList())
+            model.IdentityPeriods.Remove(toRemove);
 
         foreach (var existing in model.IdentityPeriods)
         {
@@ -65,7 +69,8 @@ public sealed class TeamMapper : IMapper<DomainTeam, TeamPersistenceModel>
     {
         var desired = aggregate.Aliases.ToDictionary(a => a.Id.Value);
 
-        model.Aliases.RemoveAll(existing => !desired.ContainsKey(existing.Id));
+        foreach (var toRemove in model.Aliases.Where(a => !desired.ContainsKey(a.Id)).ToList())
+            model.Aliases.Remove(toRemove);
 
         foreach (var existing in model.Aliases)
         {
@@ -98,7 +103,8 @@ public sealed class TeamMapper : IMapper<DomainTeam, TeamPersistenceModel>
         // External IDs have a composite (TeamId, Source) key — diff by Source.
         var desired = aggregate.ExternalIds.ToDictionary(e => (int)e.Source);
 
-        model.ExternalIds.RemoveAll(existing => !desired.ContainsKey(existing.Source));
+        foreach (var toRemove in model.ExternalIds.Where(e => !desired.ContainsKey(e.Source)).ToList())
+            model.ExternalIds.Remove(toRemove);
 
         foreach (var existing in model.ExternalIds)
         {
