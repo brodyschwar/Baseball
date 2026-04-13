@@ -1,4 +1,3 @@
-using System.Globalization;
 using CsvHelper;
 using CsvHelper.Configuration;
 using ImportService.Application.Abstractions.Parsing;
@@ -16,18 +15,18 @@ public class RetrosheetConferenceParser : ICsvParser<ConferenceRowDto>
     {
         var config = RetrosheetLeagueParser.CreateConfig();
         using var reader = new CsvReader(new StreamReader(csv, leaveOpen: true), config);
-        reader.Read();
-        reader.ReadHeader();
+        reader.Context.RegisterClassMap<ConferenceRowDtoMap>();
+        return reader.GetRecords<ConferenceRowDto>().ToList();
+    }
 
-        var results = new List<ConferenceRowDto>();
-        while (reader.Read())
+    private sealed class ConferenceRowDtoMap : ClassMap<ConferenceRowDto>
+    {
+        public ConferenceRowDtoMap()
         {
-            results.Add(new ConferenceRowDto(
-                reader.GetField("external_id") ?? "",
-                reader.GetField("name") ?? "",
-                reader.GetField("league_external_id") ?? "",
-                reader.GetField<DateOnly>("effective_from")));
+            Parameter(nameof(ConferenceRowDto.ExternalId)).Name("external_id");
+            Parameter(nameof(ConferenceRowDto.Name)).Name("name");
+            Parameter(nameof(ConferenceRowDto.LeagueExternalId)).Name("league_external_id");
+            Parameter(nameof(ConferenceRowDto.EffectiveFrom)).Name("effective_from");
         }
-        return results;
     }
 }

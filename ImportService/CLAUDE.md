@@ -763,13 +763,14 @@ import_rows (
     external_id     text        NOT NULL,
     raw_payload     jsonb       NOT NULL,
     status          text        NOT NULL,
+    priority        int         NOT NULL,   -- denormalized from ImportPriority.For(EntityType); used for polling order
     error_message   text,
     processed_at    timestamptz
 )
 ```
 
 **Indexes on `import_rows`:**
-- `(status, entity_type)` — primary index for the polling worker's priority-ordered query.
+- `(status, priority)` — primary index for the polling worker's priority-ordered query. `priority` is a denormalized integer (see `ImportPriority`) — indexing it directly is more efficient than joining or computing from `entity_type`.
 - `(import_job_id)` — for `GetImportJobRows`.
 - `(import_job_id, external_id) UNIQUE` — prevents duplicate external IDs within a job.
 

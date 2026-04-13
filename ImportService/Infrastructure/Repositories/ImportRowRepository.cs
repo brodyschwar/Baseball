@@ -9,6 +9,7 @@ using ImportService.Infrastructure.Abstractions;
 using ImportService.Infrastructure.Abstractions.Mapping;
 using ImportService.Infrastructure.Persistence.PersistenceModels;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ImportService.Infrastructure.Repositories;
 
@@ -18,15 +19,18 @@ public sealed class ImportRowRepository
 {
     private readonly IImportWriteDbContext _dbContext;
     private readonly IRehydrator<ImportRowPersistenceModel, ImportRow> _rehydrator;
+    private readonly ILogger<ImportRowRepository> _logger;
 
     public ImportRowRepository(
         IImportWriteDbContext dbContext,
         IMapper<ImportRow, ImportRowPersistenceModel> mapper,
-        IRehydrator<ImportRowPersistenceModel, ImportRow> rehydrator)
+        IRehydrator<ImportRowPersistenceModel, ImportRow> rehydrator,
+        ILogger<ImportRowRepository> logger)
         : base(mapper, rehydrator, id => new ImportRowPersistenceModel { Id = id.Value })
     {
         _dbContext = dbContext;
         _rehydrator = rehydrator;
+        _logger = logger;
     }
 
     protected override async Task<ErrorOr<ImportRowPersistenceModel>> GetPersistenceModelAsync(
@@ -150,7 +154,14 @@ public sealed class ImportRowRepository
         foreach (var model in models)
         {
             var result = _rehydrator.Rehydrate(model);
-            if (result.IsError) continue; // skip unrecognized enum values
+            if (result.IsError)
+            {
+                _logger.LogWarning(
+                    "Failed to rehydrate ImportRow {RowId}: {Error}. Row will be skipped.",
+                    model.Id,
+                    result.FirstError.Description);
+                continue;
+            }
             var row = result.Value;
             TrackExisting(row.Id, row, model);
             rows.Add(row);

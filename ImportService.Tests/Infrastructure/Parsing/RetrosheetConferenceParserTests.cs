@@ -53,6 +53,19 @@ public class RetrosheetConferenceParserTests
         Assert.That(result[0].Name, Is.EqualTo("American League East"));
     }
 
+    [Test]
+    public void Parse_WhenEffectiveFromIsInvalidDate_ThrowsCsvHelperException()
+    {
+        const string csv = """
+            external_id,name,league_external_id,effective_from
+            AL-EAST,American League East,AL,not-a-date
+            """;
+
+        Assert.That(
+            () => _sut.Parse(ToCsvStream(csv)).ToList(),
+            Throws.InstanceOf<CsvHelper.CsvHelperException>());
+    }
+
     private static Stream ToCsvStream(string content) =>
         new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content));
 }

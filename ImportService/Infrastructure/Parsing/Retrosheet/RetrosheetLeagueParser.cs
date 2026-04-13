@@ -16,18 +16,8 @@ public class RetrosheetLeagueParser : ICsvParser<LeagueRowDto>
     {
         var config = CreateConfig();
         using var reader = new CsvReader(new StreamReader(csv, leaveOpen: true), config);
-        reader.Read();
-        reader.ReadHeader();
-
-        var results = new List<LeagueRowDto>();
-        while (reader.Read())
-        {
-            results.Add(new LeagueRowDto(
-                reader.GetField("external_id") ?? "",
-                reader.GetField("name") ?? "",
-                reader.GetField("abbreviation") ?? ""));
-        }
-        return results;
+        reader.Context.RegisterClassMap<LeagueRowDtoMap>();
+        return reader.GetRecords<LeagueRowDto>().ToList();
     }
 
     internal static CsvConfiguration CreateConfig() => new(CultureInfo.InvariantCulture)
@@ -39,4 +29,14 @@ public class RetrosheetLeagueParser : ICsvParser<LeagueRowDto>
         // Normalises headers so external_id, ExternalId, EXTERNAL_ID all match the same field.
         PrepareHeaderForMatch = args => args.Header.ToLowerInvariant().Replace("_", ""),
     };
+
+    private sealed class LeagueRowDtoMap : ClassMap<LeagueRowDto>
+    {
+        public LeagueRowDtoMap()
+        {
+            Parameter(nameof(LeagueRowDto.ExternalId)).Name("external_id");
+            Parameter(nameof(LeagueRowDto.Name)).Name("name");
+            Parameter(nameof(LeagueRowDto.Abbreviation)).Name("abbreviation");
+        }
+    }
 }

@@ -65,6 +65,20 @@ public class RetrosheetLeagueParserTests
         Assert.That(result[0].ExternalId, Is.EqualTo("NPB"));
     }
 
+    [Test]
+    public void Parse_WhenRequiredColumnAbsent_ThrowsCsvHelperException()
+    {
+        // ClassMap Parameter mapping: missing constructor arg → CsvHelperException (stricter than old GetField approach)
+        const string csv = """
+            name,abbreviation
+            National League,NL
+            """;
+
+        Assert.That(
+            () => _sut.Parse(ToCsvStream(csv)).ToList(),
+            Throws.InstanceOf<CsvHelper.CsvHelperException>());
+    }
+
     private static Stream ToCsvStream(string content) =>
         new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content));
 }

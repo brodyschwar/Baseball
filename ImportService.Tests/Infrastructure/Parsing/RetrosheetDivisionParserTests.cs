@@ -39,6 +39,19 @@ public class RetrosheetDivisionParserTests
         });
     }
 
+    [Test]
+    public void Parse_WhenEffectiveFromIsInvalidDate_ThrowsCsvHelperException()
+    {
+        const string csv = """
+            external_id,name,conference_external_id,effective_from
+            AL-WEST,American League West,AL-WEST-CONF,not-a-date
+            """;
+
+        Assert.That(
+            () => _sut.Parse(ToCsvStream(csv)).ToList(),
+            Throws.InstanceOf<CsvHelper.CsvHelperException>());
+    }
+
     private static Stream ToCsvStream(string content) =>
         new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content));
 }

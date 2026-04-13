@@ -2,6 +2,7 @@ using ErrorOr;
 using ImportService.Application.Abstractions.Parsing;
 using ImportService.Application.Abstractions.Repositories;
 using ImportService.Application.Commands.UploadImportFile;
+using ImportService.Application.RowDtos;
 using ImportService.Domain.Enums;
 using ImportService.Domain.ImportJob;
 using ImportService.Domain.ImportRow;
@@ -68,7 +69,7 @@ public class UploadImportFileCommandHandlerTests
     [Test]
     public async Task HandleAsync_WhenValid_CreatesJobAndRowsAndCommits()
     {
-        var dto = new { ExternalId = "NL", Name = "National League", Abbreviation = "NL" };
+        var dto = new LeagueRowDto("NL", "National League", "NL");
         var parser = new Mock<ICsvParser<object>>();
         parser.Setup(p => p.Parse(It.IsAny<Stream>())).Returns([dto]);
         var parserObj = (ICsvParser<object>)parser.Object;
@@ -99,7 +100,7 @@ public class UploadImportFileCommandHandlerTests
     [Test]
     public async Task HandleAsync_WhenCommitReturnsUniqueViolation_ReturnsConflictError()
     {
-        var dto = new { ExternalId = "NL", Name = "National League", Abbreviation = "NL" };
+        var dto = new LeagueRowDto("NL", "National League", "NL");
         var parser = new Mock<ICsvParser<object>>();
         parser.Setup(p => p.Parse(It.IsAny<Stream>())).Returns([dto]);
         var parserObj = (ICsvParser<object>)parser.Object;
@@ -122,7 +123,7 @@ public class UploadImportFileCommandHandlerTests
     [Test]
     public async Task HandleAsync_WhenJobRepoFails_DoesNotAddRows()
     {
-        var dto = new { ExternalId = "NL" };
+        var dto = new LeagueRowDto("NL", "National League", "NL");
         var parser = new Mock<ICsvParser<object>>();
         parser.Setup(p => p.Parse(It.IsAny<Stream>())).Returns([dto]);
         var parserObj = (ICsvParser<object>)parser.Object;
