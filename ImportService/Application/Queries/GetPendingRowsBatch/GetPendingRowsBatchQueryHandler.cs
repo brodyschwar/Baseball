@@ -13,6 +13,6 @@ public class GetPendingRowsBatchQueryHandler(IImportRowRepository rowRepository)
         CancellationToken cancellationToken = default)
     {
         var rows = await rowRepository.GetPendingBatchAsync(query.BatchSize, cancellationToken);
-        return rows;
+        return ErrorOrFactory.From(rows);
     }
 }
