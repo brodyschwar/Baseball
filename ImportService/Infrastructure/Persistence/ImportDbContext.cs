@@ -38,6 +38,15 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
             r.ErrorMessage,
             r.ProcessedAt));
 
+    public Task<ImportJobDto?> GetJobByIdAsync(Guid id, CancellationToken ct) =>
+        ImportJobs.AsNoTracking()
+            .Where(j => j.Id == id)
+            .Select(j => new ImportJobDto(
+                j.Id, j.FileName, j.EntityType, j.Source, j.Status,
+                j.AllOrNothing, j.TotalRows, j.SucceededRows, j.FailedRows,
+                j.CreatedAt, j.CompletedAt))
+            .FirstOrDefaultAsync(ct);
+
     public Task<List<Guid>> GetPendingAllOrNothingJobIdsAsync(CancellationToken ct) =>
         ImportJobs.AsNoTracking()
             .Where(j => j.Status == "Pending" && j.AllOrNothing)

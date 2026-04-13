@@ -29,7 +29,8 @@ public class ImportRowProcessorTests
         _unitOfWork = new Mock<IUnitOfWork>();
         _unitOfWork.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success);
-        _sut = new ImportRowProcessor(_jobRepo.Object, _rowRepo.Object, _unitOfWork.Object, Clock);
+        _sut = new ImportRowProcessor(_jobRepo.Object, _rowRepo.Object, _unitOfWork.Object, Clock,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ImportRowProcessor>.Instance);
     }
 
     // ── ClaimAsync ──────────────────────────────────────────────────────────

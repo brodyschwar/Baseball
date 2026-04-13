@@ -2,6 +2,7 @@ using ImportService.Application.Abstractions.Importing;
 using ImportService.Application.Abstractions.Repositories;
 using ImportService.Domain.Enums;
 using ImportService.Domain.ValueObjects;
+using Microsoft.Extensions.Logging;
 
 namespace ImportService.Infrastructure.Importing;
 
@@ -9,12 +10,17 @@ public class ImportRowProcessor(
     IImportJobRepository jobRepository,
     IImportRowRepository rowRepository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : IImportRowProcessor
+    TimeProvider timeProvider,
+    ILogger<ImportRowProcessor> logger) : IImportRowProcessor
 {
     public async Task ClaimAsync(ImportRowId rowId, CancellationToken ct)
     {
         var rowResult = await rowRepository.GetByIdAsync(rowId, ct);
-        if (rowResult.IsError) return;
+        if (rowResult.IsError)
+        {
+            logger.LogWarning("ImportRow {RowId} not found during Claim; skipping.", rowId.Value);
+            return;
+        }
         var row = rowResult.Value;
         row.MarkProcessing();
         rowRepository.Update(row);
@@ -24,11 +30,19 @@ public class ImportRowProcessor(
     public async Task CompleteAsync(ImportRowId rowId, DateTimeOffset processedAt, CancellationToken ct)
     {
         var rowResult = await rowRepository.GetByIdAsync(rowId, ct);
-        if (rowResult.IsError) return;
+        if (rowResult.IsError)
+        {
+            logger.LogWarning("ImportRow {RowId} not found during Complete; skipping.", rowId.Value);
+            return;
+        }
         var row = rowResult.Value;
 
         var jobResult = await jobRepository.GetByIdAsync(row.ImportJobId, ct);
-        if (jobResult.IsError) return;
+        if (jobResult.IsError)
+        {
+            logger.LogWarning("ImportJob {JobId} not found during Complete for row {RowId}; skipping.", row.ImportJobId.Value, rowId.Value);
+            return;
+        }
         var job = jobResult.Value;
 
         row.MarkSucceeded(processedAt, timeProvider);
@@ -41,11 +55,19 @@ public class ImportRowProcessor(
     public async Task FailAsync(ImportRowId rowId, string errorMessage, DateTimeOffset processedAt, CancellationToken ct)
     {
         var rowResult = await rowRepository.GetByIdAsync(rowId, ct);
-        if (rowResult.IsError) return;
+        if (rowResult.IsError)
+        {
+            logger.LogWarning("ImportRow {RowId} not found during Fail; skipping.", rowId.Value);
+            return;
+        }
         var row = rowResult.Value;
 
         var jobResult = await jobRepository.GetByIdAsync(row.ImportJobId, ct);
-        if (jobResult.IsError) return;
+        if (jobResult.IsError)
+        {
+            logger.LogWarning("ImportJob {JobId} not found during Fail for row {RowId}; skipping.", row.ImportJobId.Value, rowId.Value);
+            return;
+        }
         var job = jobResult.Value;
 
         // MarkProcessing is idempotent. Handles validation-phase rows still in Pending status

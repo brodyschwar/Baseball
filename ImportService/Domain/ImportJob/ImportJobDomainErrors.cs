@@ -11,4 +11,5 @@ internal static class ImportJobDomainErrors
     internal const string TotalRowsMustBePositive = "TotalRows must be greater than zero.";
     internal const string FileNameRequired = "FileName must not be empty.";
     internal const string RowCountExceedsTotal = "SucceededRows + FailedRows cannot exceed TotalRows.";
+    internal const string NoFailedRowsToDecrement = "No failed rows to decrement; cannot record a retry.";
 }

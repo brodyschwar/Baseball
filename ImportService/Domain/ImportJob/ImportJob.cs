@@ -138,7 +138,7 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
     public void RecordRowRetried()
     {
         if (FailedRows <= 0)
-            throw new DomainException("No failed rows to decrement; cannot record a retry.");
+            throw new DomainException(ImportJobDomainErrors.NoFailedRowsToDecrement);
 
         FailedRows--;
 

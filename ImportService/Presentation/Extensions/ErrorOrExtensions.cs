@@ -13,13 +13,16 @@ public static class ErrorOrExtensions
         var first = result.FirstError;
         return first.Type switch
         {
-            ErrorType.NotFound   => Results.NotFound(new { error = first.Description }),
-            ErrorType.Validation => Results.BadRequest(new
+            ErrorType.NotFound     => Results.NotFound(new { error = first.Description }),
+            ErrorType.Validation   => Results.BadRequest(new
             {
                 errors = result.Errors.Select(e => new { field = e.Code, message = e.Description })
             }),
-            ErrorType.Conflict   => Results.Conflict(new { error = first.Description }),
+            ErrorType.Conflict     => Results.Conflict(new { error = first.Description }),
             ErrorType.Unauthorized => Results.Unauthorized(),
+            ErrorType.Failure      => Results.UnprocessableEntity(new { error = first.Description }),
+            // ErrorType.Unexpected and any future types → 500.
+            // Note: logging here requires an ILogger parameter; refactor to instance-based if observability becomes a requirement.
             _ => Results.Problem(first.Description, statusCode: 500),
         };
     }
@@ -31,13 +34,14 @@ public static class ErrorOrExtensions
         var first = result.FirstError;
         return first.Type switch
         {
-            ErrorType.NotFound   => Results.NotFound(new { error = first.Description }),
-            ErrorType.Validation => Results.BadRequest(new
+            ErrorType.NotFound     => Results.NotFound(new { error = first.Description }),
+            ErrorType.Validation   => Results.BadRequest(new
             {
                 errors = result.Errors.Select(e => new { field = e.Code, message = e.Description })
             }),
-            ErrorType.Conflict   => Results.Conflict(new { error = first.Description }),
+            ErrorType.Conflict     => Results.Conflict(new { error = first.Description }),
             ErrorType.Unauthorized => Results.Unauthorized(),
+            ErrorType.Failure      => Results.UnprocessableEntity(new { error = first.Description }),
             _ => Results.Problem(first.Description, statusCode: 500),
         };
     }
