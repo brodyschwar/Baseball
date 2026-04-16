@@ -196,6 +196,35 @@ public class PlayerStatusRevisionTests
     }
 
     [Test]
+    public void TestInsertStatusPeriod_WhenTailInsertPredatesAllPeriods_ReplacesEntireHistory()
+    {
+        // Before: Active [2018-01-01, 2020-01-01) | Inactive [2020-01-01, ∞)
+        // Insert: Retired [2000-01-01, null)  ← effectiveFrom is before the first period
+        // After:  Retired [2000-01-01, ∞)
+        //
+        // Regression: ExecuteTailInsert called .First() which threw when no period
+        // contained effectiveFrom (predates all existing periods). Fixed to FirstOrDefault.
+        var player = BuildPlayer(
+            new DateOnly(1990, 1, 1),
+            new DateOnly(2018, 1, 1),
+            (PlayerStatus.Inactive, new DateOnly(2020, 1, 1)));
+
+        var result = player.InsertStatusPeriod(
+            PlayerStatus.Retired,
+            new DateOnly(2000, 1, 1),
+            effectiveTo: null,
+            FakeTime);
+
+        Assert.That(result.IsError, Is.False);
+        Assert.That(player.StatusHistory, Has.Exactly(1).Items);
+
+        var period = player.StatusHistory.Single();
+        Assert.That(period.Status, Is.EqualTo(PlayerStatus.Retired));
+        Assert.That(period.EffectiveFrom, Is.EqualTo(new DateOnly(2000, 1, 1)));
+        Assert.That(period.IsOpen, Is.True);
+    }
+
+    [Test]
     public void TestInsertStatusPeriod_WhenTailInsertSameStatusAsPreceding_MergesPrecedingIntoOpenPeriod()
     {
         // Before: Active [2018-01-01, 2020-01-01) | Inactive [2020-01-01, ∞)

@@ -608,9 +608,11 @@ public class Player : AggregateRoot<PlayerId>
 
     private void ExecuteTailInsert(PlayerStatus status, DateOnly effectiveFrom)
     {
-        var containing = _statusHistory.First(p => p.Contains(effectiveFrom));
+        var containing = _statusHistory.FirstOrDefault(p => p.Contains(effectiveFrom));
 
-        if (containing.EffectiveFrom == effectiveFrom)
+        // containing is null when effectiveFrom predates all existing periods — treat the
+        // same as an exact boundary match: drop everything from effectiveFrom onwards.
+        if (containing is null || containing.EffectiveFrom == effectiveFrom)
             _statusHistory.RemoveAll(p => p.EffectiveFrom >= effectiveFrom);
         else
         {
