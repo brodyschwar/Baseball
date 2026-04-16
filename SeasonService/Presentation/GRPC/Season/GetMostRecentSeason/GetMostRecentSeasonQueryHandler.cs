@@ -12,10 +12,10 @@ public class GetMostRecentSeasonQueryHandler(ISeasonDbQueryContext _db)
     public async Task<ErrorOr<GetMostRecentSeasonResponse>> HandleAsync(
         GetMostRecentSeasonQuery query, CancellationToken cancellationToken = default)
     {
-        // Find the highest year that has at least one scheduled game for this league.
-        var maxYear = await _db.ScheduledGames
-            .Where(g => g.LeagueId == query.LeagueId)
-            .Select(g => (int?)g.Year)
+        // Find the highest year that has a season record for this league.
+        var maxYear = await _db.Seasons
+            .Where(s => s.LeagueId == query.LeagueId)
+            .Select(s => (int?)s.Year)
             .MaxAsync(cancellationToken);
 
         return maxYear is null

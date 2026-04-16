@@ -227,7 +227,7 @@ Returns all games scheduled on a specific calendar date for a league-season.
 
 ### `GetMostRecentSeason`
 
-Returns the highest year in seasons where at least one game exists for the given league. `found: false` when no seasons exist.
+Returns the highest year in which a season exists for the given league, regardless of whether any games are scheduled. `found: false` when no seasons exist for the league.
 
 **gRPC:** `/baseball.season.v1.SeasonQueryService/GetMostRecentSeason`
 **HTTP:** `GET /api/v1/seasons/{league_id}/most-recent`
