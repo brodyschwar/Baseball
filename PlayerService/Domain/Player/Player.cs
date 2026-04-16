@@ -55,7 +55,7 @@ public class Player : AggregateRoot<PlayerId>
         DebutDate = debutDate;
 
         _aliases = aliases.ToList();
-        _statusHistory = statusHistory.OrderBy(p => p.EffectiveFrom).ToList();
+        _statusHistory = statusHistory.OrderBy(p => p.EffectiveFrom).ThenBy(p => p.EffectiveTo ?? DateOnly.MaxValue).ToList();
         _externalIds = externalIds.ToList();
 
         ValidateInvariants();
@@ -509,7 +509,14 @@ public class Player : AggregateRoot<PlayerId>
             absorbingPeriod = absorbed;
         }
 
-        _statusHistory.Sort((a, b) => a.EffectiveFrom.CompareTo(b.EffectiveFrom));
+        _statusHistory.Sort((a, b) =>
+        {
+            var cmp = a.EffectiveFrom.CompareTo(b.EffectiveFrom);
+            if (cmp != 0) return cmp;
+            var aTo = a.EffectiveTo ?? DateOnly.MaxValue;
+            var bTo = b.EffectiveTo ?? DateOnly.MaxValue;
+            return aTo.CompareTo(bTo);
+        });
         ValidateInvariants();
 
         var clock = timeProvider ?? TimeProvider.System;

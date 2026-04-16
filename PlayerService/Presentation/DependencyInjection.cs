@@ -62,6 +62,8 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<RemovePlayerAliasRequest>,             RemovePlayerAliasRequestValidator>();
         services.AddSingleton<IValidator<PromotePlayerAliasToPrimaryRequest>,   PromotePlayerAliasToPrimaryRequestValidator>();
         services.AddSingleton<IValidator<ChangePlayerStatusRequest>,            ChangePlayerStatusRequestValidator>();
+        services.AddSingleton<IValidator<InsertPlayerStatusPeriodRequest>,      InsertPlayerStatusPeriodRequestValidator>();
+        services.AddSingleton<IValidator<RemovePlayerStatusPeriodRequest>,      RemovePlayerStatusPeriodRequestValidator>();
         services.AddSingleton<IValidator<ResolvePlayerByNameRequest>,           ResolvePlayerByNameRequestValidator>();
         services.AddSingleton<IValidator<GetPlayerByIdRequest>,                 GetPlayerByIdRequestValidator>();
         services.AddSingleton<IValidator<GetPlayersByIdsRequest>,               GetPlayersByIdsRequestValidator>();

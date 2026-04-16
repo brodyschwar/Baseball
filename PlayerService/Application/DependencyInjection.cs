@@ -4,7 +4,9 @@ using PlayerService.Application.Abstractions.Messaging;
 using PlayerService.Application.Commands.Player.AddPlayerAlias;
 using PlayerService.Application.Commands.Player.AssignPlayerExternalId;
 using PlayerService.Application.Commands.Player.ChangePlayerStatus;
+using PlayerService.Application.Commands.Player.InsertPlayerStatusPeriod;
 using PlayerService.Application.Commands.Player.PromotePlayerAliasToPrimary;
+using PlayerService.Application.Commands.Player.RemovePlayerStatusPeriod;
 using PlayerService.Application.Commands.Player.RegisterPlayer;
 using PlayerService.Application.Commands.Player.RemovePlayerAlias;
 using PlayerService.Application.Commands.Player.RemovePlayerExternalId;
@@ -29,6 +31,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<RemovePlayerAliasCommand>, RemovePlayerAliasCommandHandler>();
         services.AddScoped<ICommandHandler<PromotePlayerAliasToPrimaryCommand>, PromotePlayerAliasToPrimaryCommandHandler>();
         services.AddScoped<ICommandHandler<ChangePlayerStatusCommand>, ChangePlayerStatusCommandHandler>();
+        services.AddScoped<ICommandHandler<InsertPlayerStatusPeriodCommand>, InsertPlayerStatusPeriodCommandHandler>();
+        services.AddScoped<ICommandHandler<RemovePlayerStatusPeriodCommand>, RemovePlayerStatusPeriodCommandHandler>();
 
         return services;
     }
