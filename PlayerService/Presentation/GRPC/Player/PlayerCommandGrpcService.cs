@@ -6,10 +6,12 @@ using PlayerService.Application.Abstractions.Messaging;
 using PlayerService.Application.Commands.Player.AddPlayerAlias;
 using PlayerService.Application.Commands.Player.AssignPlayerExternalId;
 using PlayerService.Application.Commands.Player.ChangePlayerStatus;
+using PlayerService.Application.Commands.Player.InsertPlayerStatusPeriod;
 using PlayerService.Application.Commands.Player.PromotePlayerAliasToPrimary;
 using PlayerService.Application.Commands.Player.RegisterPlayer;
 using PlayerService.Application.Commands.Player.RemovePlayerAlias;
 using PlayerService.Application.Commands.Player.RemovePlayerExternalId;
+using PlayerService.Application.Commands.Player.RemovePlayerStatusPeriod;
 using PlayerService.Application.Commands.Player.UpdatePlayerCoreAttributes;
 using PlayerService.Domain.ValueObjects;
 using PlayerService.Presentation.Extensions;
@@ -26,7 +28,9 @@ public class PlayerCommandGrpcService(
     IValidator<AddPlayerAliasRequest>                _addAliasValidator,
     IValidator<RemovePlayerAliasRequest>             _removeAliasValidator,
     IValidator<PromotePlayerAliasToPrimaryRequest>   _promoteAliasValidator,
-    IValidator<ChangePlayerStatusRequest>            _changeStatusValidator)
+    IValidator<ChangePlayerStatusRequest>            _changeStatusValidator,
+    IValidator<InsertPlayerStatusPeriodRequest>      _insertStatusPeriodValidator,
+    IValidator<RemovePlayerStatusPeriodRequest>      _removeStatusPeriodValidator)
     : PlayerCommandService.PlayerCommandServiceBase
 {
     public override async Task<RegisterPlayerResponse> RegisterPlayer(
@@ -168,6 +172,40 @@ public class PlayerCommandGrpcService(
 
         if (result.IsError) throw result.Errors.ToRpcException();
         return new ChangePlayerStatusResponse();
+    }
+
+    public override async Task<InsertPlayerStatusPeriodResponse> InsertPlayerStatusPeriod(
+        InsertPlayerStatusPeriodRequest request, ServerCallContext context)
+    {
+        _insertStatusPeriodValidator.EnsureValid(request);
+
+        var command = new InsertPlayerStatusPeriodCommand(
+            PlayerId:      ParsePlayerId(request.PlayerId),
+            Status:        request.Status.ToDomain(),
+            EffectiveFrom: request.EffectiveFrom.ToDateOnly(),
+            EffectiveTo:   request.EffectiveTo.ToDateOnlyOrNull());
+
+        var result = await Handler<InsertPlayerStatusPeriodCommand>()
+            .HandleAsync(command, context.CancellationToken);
+
+        if (result.IsError) throw result.Errors.ToRpcException();
+        return new InsertPlayerStatusPeriodResponse();
+    }
+
+    public override async Task<RemovePlayerStatusPeriodResponse> RemovePlayerStatusPeriod(
+        RemovePlayerStatusPeriodRequest request, ServerCallContext context)
+    {
+        _removeStatusPeriodValidator.EnsureValid(request);
+
+        var command = new RemovePlayerStatusPeriodCommand(
+            PlayerId: ParsePlayerId(request.PlayerId),
+            PeriodId: PlayerStatusPeriodId.FromGuid(Guid.Parse(request.PeriodId)));
+
+        var result = await Handler<RemovePlayerStatusPeriodCommand>()
+            .HandleAsync(command, context.CancellationToken);
+
+        if (result.IsError) throw result.Errors.ToRpcException();
+        return new RemovePlayerStatusPeriodResponse();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

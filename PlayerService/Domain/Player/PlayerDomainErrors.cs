@@ -57,4 +57,21 @@ public static class PlayerDomainErrors
     // ── Not found (intra-aggregate) ───────────────────────────────────────────
     public static Error AliasNotFound(PlayerAliasId aliasId) =>
         Error.NotFound("Player.AliasNotFound", $"Alias {aliasId.Value} does not exist on this player.");
+
+    public static Error StatusPeriodNotFound(PlayerStatusPeriodId periodId) =>
+        Error.NotFound("Player.StatusPeriodNotFound",
+            $"Status period {periodId.Value} does not exist on this player.");
+
+    // ── Status period revision ─────────────────────────────────────────────
+    public static Error InvalidStatusPeriodRange =>
+        Error.Validation("Player.InvalidStatusPeriodRange",
+            "effectiveTo must be strictly after effectiveFrom.");
+
+    public static Error CannotRemoveOpenStatusPeriod =>
+        Error.Conflict("Player.CannotRemoveOpenStatusPeriod",
+            "Cannot remove the currently open status period. Transition to a different status first.");
+
+    public static Error CannotRemoveOnlyStatusPeriod =>
+        Error.Conflict("Player.CannotRemoveOnlyStatusPeriod",
+            "Cannot remove the only status period on a player.");
 }

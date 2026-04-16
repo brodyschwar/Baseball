@@ -395,6 +395,137 @@ public class Player : AggregateRoot<PlayerId>
     }
 
     /// <summary>
+    /// Inserts a status period into the player's history, allowing retrospective
+    /// corrections and backfill of missed transitions.
+    ///
+    /// When <paramref name="effectiveTo"/> is <c>null</c>, this is a tail replacement:
+    /// the containing period is closed at <paramref name="effectiveFrom"/> and everything
+    /// after is replaced by a new open period.
+    ///
+    /// When the inserted status matches the period immediately preceding
+    /// <paramref name="effectiveFrom"/>, that preceding period is extended to
+    /// <paramref name="effectiveTo"/> rather than creating a new island, absorbing any
+    /// intervening periods. Otherwise the containing period is split and adjacent
+    /// same-status periods are compacted after insertion.
+    ///
+    /// Returns <see cref="Result.Success"/> without raising an event when the timeline
+    /// is unchanged (e.g. inserting a same-status period within a same-status period).
+    /// </summary>
+    public ErrorOr<Success> InsertStatusPeriod(
+        PlayerStatus status,
+        DateOnly effectiveFrom,
+        DateOnly? effectiveTo,
+        TimeProvider? timeProvider = null)
+    {
+        var clock = timeProvider ?? TimeProvider.System;
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
+        if (effectiveFrom < DateOfBirth)
+            return PlayerDomainErrors.StatusBeforeBirth;
+        if (effectiveFrom > today)
+            return PlayerDomainErrors.StatusEffectiveInFuture;
+        if (effectiveTo.HasValue && effectiveTo.Value > today)
+            return PlayerDomainErrors.StatusEffectiveInFuture;
+        if (effectiveTo.HasValue && effectiveTo.Value <= effectiveFrom)
+            return PlayerDomainErrors.InvalidStatusPeriodRange;
+
+        // Deceased is terminal — no period may be inserted that overlaps or follows it.
+        var deceasedPeriod = _statusHistory.FirstOrDefault(p => p.Status == PlayerStatus.Deceased);
+        if (deceasedPeriod is not null && effectiveFrom >= deceasedPeriod.EffectiveFrom)
+            return PlayerDomainErrors.InvalidStatusTransition(deceasedPeriod.Status, status);
+
+        var before = TimelineSnapshot();
+
+        if (effectiveTo is null)
+            ExecuteTailInsert(status, effectiveFrom);
+        else
+            ExecuteBoundedInsert(status, effectiveFrom, effectiveTo.Value);
+
+        if (TimelineSnapshot().SequenceEqual(before))
+            return Result.Success; // no change — no event
+
+        ValidateInvariants();
+        Raise(new PlayerStatusPeriodInserted(Id, status, effectiveFrom, effectiveTo, clock.GetUtcNow()));
+        return Result.Success;
+    }
+
+    /// <summary>
+    /// Removes a status period from the player's history, absorbing its date range
+    /// into the surrounding period(s). The surrounding periods must have the same
+    /// status (so they can be merged) or be non-existent (e.g., removing the first
+    /// period). If the surrounding periods have different statuses, a
+    /// <see cref="DomainException"/> is thrown — correct the surrounding periods first.
+    ///
+    /// Cannot remove the currently open period or the only remaining period.
+    /// </summary>
+    public ErrorOr<Success> RemoveStatusPeriod(
+        PlayerStatusPeriodId periodId,
+        TimeProvider? timeProvider = null)
+    {
+        var period = _statusHistory.FirstOrDefault(p => p.Id.Equals(periodId));
+        if (period is null)
+            return PlayerDomainErrors.StatusPeriodNotFound(periodId);
+        if (_statusHistory.Count == 1)
+            return PlayerDomainErrors.CannotRemoveOnlyStatusPeriod;
+        if (period.IsOpen)
+            return PlayerDomainErrors.CannotRemoveOpenStatusPeriod;
+
+        var ordered = _statusHistory.OrderBy(p => p.EffectiveFrom).ToList();
+        var idx = ordered.IndexOf(period);
+        var preceding = idx > 0 ? ordered[idx - 1] : null;
+        var following = idx < ordered.Count - 1 ? ordered[idx + 1] : null;
+
+        if (preceding is not null && following is not null && preceding.Status != following.Status)
+            throw new DomainException(
+                $"Cannot remove status period {periodId.Value}: the surrounding periods have " +
+                $"different statuses ({preceding.Status} and {following.Status}). " +
+                "Adjust the surrounding periods first.");
+
+        _statusHistory.Remove(period);
+
+        PlayerStatusPeriod absorbingPeriod;
+
+        if (preceding is not null)
+        {
+            // Extend preceding to cover the removed period and merge with following.
+            if (following is not null)
+            {
+                preceding.SetEffectiveTo(following.EffectiveTo);
+                _statusHistory.Remove(following);
+            }
+            else
+            {
+                preceding.SetEffectiveTo(period.EffectiveTo);
+            }
+            absorbingPeriod = preceding;
+        }
+        else
+        {
+            // No preceding: move the following period's EffectiveFrom back to the removed period's start.
+            _statusHistory.Remove(following!);
+            var absorbed = new PlayerStatusPeriod(
+                following!.Id, following.Status, period.EffectiveFrom, following.EffectiveTo);
+            _statusHistory.Add(absorbed);
+            absorbingPeriod = absorbed;
+        }
+
+        _statusHistory.Sort((a, b) => a.EffectiveFrom.CompareTo(b.EffectiveFrom));
+        ValidateInvariants();
+
+        var clock = timeProvider ?? TimeProvider.System;
+        Raise(new PlayerStatusPeriodRemoved(
+            Id,
+            periodId,
+            period.Status,
+            absorbingPeriod.Id,
+            absorbingPeriod.EffectiveFrom,
+            absorbingPeriod.EffectiveTo,
+            clock.GetUtcNow()));
+
+        return Result.Success;
+    }
+
+    /// <summary>
     /// Returns the player's status on the given date, or <c>null</c> if the date is
     /// outside any recorded period. Distinguishes "no recorded period" from "recorded
     /// but not Active."
@@ -458,6 +589,144 @@ public class Player : AggregateRoot<PlayerId>
         if (duplicateSource is not null)
             throw new DomainException(
                 $"Player has multiple external ids from source {duplicateSource.Key}; only one is allowed per source.");
+    }
+
+    // ── Status history revision helpers ──────────────────────────────────────
+
+    private List<(PlayerStatus Status, DateOnly From, DateOnly? To)> TimelineSnapshot() =>
+        _statusHistory
+            .OrderBy(p => p.EffectiveFrom)
+            .Select(p => (p.Status, p.EffectiveFrom, p.EffectiveTo))
+            .ToList();
+
+    private void ExecuteTailInsert(PlayerStatus status, DateOnly effectiveFrom)
+    {
+        var containing = _statusHistory.First(p => p.Contains(effectiveFrom));
+
+        if (containing.EffectiveFrom == effectiveFrom)
+            _statusHistory.RemoveAll(p => p.EffectiveFrom >= effectiveFrom);
+        else
+        {
+            containing.SetEffectiveTo(effectiveFrom);
+            _statusHistory.RemoveAll(p => p.EffectiveFrom > effectiveFrom);
+        }
+
+        _statusHistory.Add(new PlayerStatusPeriod(PlayerStatusPeriodId.New(), status, effectiveFrom, null));
+        Compact();
+    }
+
+    private void ExecuteBoundedInsert(PlayerStatus status, DateOnly effectiveFrom, DateOnly effectiveTo)
+    {
+        var ordered = _statusHistory.OrderBy(p => p.EffectiveFrom).ToList();
+
+        var containingIdx = ordered.FindIndex(p => p.Contains(effectiveFrom));
+        var containing = containingIdx >= 0 ? ordered[containingIdx] : null;
+        var preceding = containingIdx > 0 ? ordered[containingIdx - 1] : null;
+
+        if (preceding is not null && preceding.Status == status)
+            ExecuteExtendPreceding(preceding, effectiveTo);
+        else
+            ExecuteStandardSplit(status, effectiveFrom, effectiveTo);
+    }
+
+    /// <summary>
+    /// Extends <paramref name="precedingPeriod"/> to <paramref name="effectiveTo"/>,
+    /// absorbing all periods that begin between the preceding period's current end and
+    /// <paramref name="effectiveTo"/>. A partially-overlapping period at the
+    /// <paramref name="effectiveTo"/> boundary is trimmed to start there.
+    /// </summary>
+    private void ExecuteExtendPreceding(PlayerStatusPeriod precedingPeriod, DateOnly effectiveTo)
+    {
+        var oldTo = precedingPeriod.EffectiveTo!.Value;
+
+        var affected = _statusHistory
+            .Where(p => p.EffectiveFrom >= oldTo && p.EffectiveFrom < effectiveTo)
+            .ToList();
+
+        foreach (var p in affected)
+        {
+            _statusHistory.Remove(p);
+            if (p.EffectiveTo is null || p.EffectiveTo.Value > effectiveTo)
+                _statusHistory.Add(new PlayerStatusPeriod(
+                    PlayerStatusPeriodId.New(), p.Status, effectiveTo, p.EffectiveTo));
+        }
+
+        precedingPeriod.SetEffectiveTo(effectiveTo);
+        Compact();
+    }
+
+    /// <summary>
+    /// Rebuilds the timeline after a bounded insert by splitting/removing periods that
+    /// overlap <c>[effectiveFrom, effectiveTo)</c>, then inserting the new period and
+    /// compacting adjacent same-status periods.
+    /// </summary>
+    private void ExecuteStandardSplit(PlayerStatus status, DateOnly effectiveFrom, DateOnly effectiveTo)
+    {
+        var result = new List<PlayerStatusPeriod>();
+
+        foreach (var period in _statusHistory.OrderBy(p => p.EffectiveFrom))
+        {
+            var pTo = period.EffectiveTo;
+
+            // Completely before the insert range.
+            if (pTo.HasValue && pTo.Value <= effectiveFrom)
+            {
+                result.Add(period);
+                continue;
+            }
+
+            // Completely after the insert range.
+            if (period.EffectiveFrom >= effectiveTo)
+            {
+                result.Add(period);
+                continue;
+            }
+
+            // Overlaps — emit left fragment (if any) and right fragment (if any).
+            if (period.EffectiveFrom < effectiveFrom)
+            {
+                period.SetEffectiveTo(effectiveFrom); // mutate in place; keeps original Id
+                result.Add(period);
+            }
+
+            if (pTo is null || pTo.Value > effectiveTo)
+                result.Add(new PlayerStatusPeriod(
+                    PlayerStatusPeriodId.New(), period.Status, effectiveTo, pTo));
+        }
+
+        result.Add(new PlayerStatusPeriod(PlayerStatusPeriodId.New(), status, effectiveFrom, effectiveTo));
+
+        _statusHistory.Clear();
+        _statusHistory.AddRange(result.OrderBy(p => p.EffectiveFrom));
+        Compact();
+    }
+
+    /// <summary>
+    /// Merges all consecutive same-status adjacent periods in <see cref="_statusHistory"/>,
+    /// preserving the earlier period's Id.
+    /// </summary>
+    private void Compact()
+    {
+        var sorted = _statusHistory.OrderBy(p => p.EffectiveFrom).ToList();
+        var compacted = new List<PlayerStatusPeriod>(sorted.Count);
+
+        foreach (var period in sorted)
+        {
+            if (compacted.Count > 0)
+            {
+                var last = compacted[^1];
+                if (last.Status == period.Status && last.EffectiveTo == period.EffectiveFrom)
+                {
+                    compacted[^1] = new PlayerStatusPeriod(
+                        last.Id, last.Status, last.EffectiveFrom, period.EffectiveTo);
+                    continue;
+                }
+            }
+            compacted.Add(period);
+        }
+
+        _statusHistory.Clear();
+        _statusHistory.AddRange(compacted);
     }
 
     #endregion

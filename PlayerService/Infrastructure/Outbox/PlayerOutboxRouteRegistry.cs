@@ -52,6 +52,14 @@ internal sealed class PlayerOutboxRouteRegistry : IOutboxRouteRegistry
 
             [Key<DomainEvent.PlayerStatusChanged>()] = new OutboxRoute<Contract.PlayerStatusChanged>(
                 TopicNames.Ref.Players,
+                e => PartitionKeys.ForAggregate(e.PlayerId)),
+
+            [Key<DomainEvent.PlayerStatusPeriodInserted>()] = new OutboxRoute<Contract.PlayerStatusPeriodInserted>(
+                TopicNames.Ref.Players,
+                e => PartitionKeys.ForAggregate(e.PlayerId)),
+
+            [Key<DomainEvent.PlayerStatusPeriodRemoved>()] = new OutboxRoute<Contract.PlayerStatusPeriodRemoved>(
+                TopicNames.Ref.Players,
                 e => PartitionKeys.ForAggregate(e.PlayerId))
         };
     }

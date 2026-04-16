@@ -41,4 +41,16 @@ public class PlayerStatusPeriod : Entity<PlayerStatusPeriodId>
             throw new DomainException("Cannot close a status period before it began.");
         EffectiveTo = effectiveTo;
     }
+
+    /// <summary>
+    /// Sets <see cref="EffectiveTo"/> to an arbitrary value, including <c>null</c>
+    /// (re-opening the period). For use only by the <see cref="Player"/> aggregate
+    /// during history revision operations.
+    /// </summary>
+    internal void SetEffectiveTo(DateOnly? newTo)
+    {
+        if (newTo.HasValue && newTo.Value < EffectiveFrom)
+            throw new DomainException("Cannot set EffectiveTo before EffectiveFrom.");
+        EffectiveTo = newTo;
+    }
 }

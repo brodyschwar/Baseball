@@ -22,6 +22,8 @@ public class PlayerCommandGrpcServiceTests
     private Mock<IValidator<RemovePlayerAliasRequest>> _removeAliasValidatorMock;
     private Mock<IValidator<PromotePlayerAliasToPrimaryRequest>> _promoteAliasValidatorMock;
     private Mock<IValidator<ChangePlayerStatusRequest>> _changeStatusValidatorMock;
+    private Mock<IValidator<InsertPlayerStatusPeriodRequest>> _insertStatusPeriodValidatorMock;
+    private Mock<IValidator<RemovePlayerStatusPeriodRequest>> _removeStatusPeriodValidatorMock;
     private PlayerCommandGrpcService _sut;
 
     [SetUp]
@@ -36,6 +38,8 @@ public class PlayerCommandGrpcServiceTests
         _removeAliasValidatorMock = new Mock<IValidator<RemovePlayerAliasRequest>>();
         _promoteAliasValidatorMock = new Mock<IValidator<PromotePlayerAliasToPrimaryRequest>>();
         _changeStatusValidatorMock = new Mock<IValidator<ChangePlayerStatusRequest>>();
+        _insertStatusPeriodValidatorMock = new Mock<IValidator<InsertPlayerStatusPeriodRequest>>();
+        _removeStatusPeriodValidatorMock = new Mock<IValidator<RemovePlayerStatusPeriodRequest>>();
 
         _sut = new PlayerCommandGrpcService(
             _serviceProviderMock.Object,
@@ -46,7 +50,9 @@ public class PlayerCommandGrpcServiceTests
             _addAliasValidatorMock.Object,
             _removeAliasValidatorMock.Object,
             _promoteAliasValidatorMock.Object,
-            _changeStatusValidatorMock.Object);
+            _changeStatusValidatorMock.Object,
+            _insertStatusPeriodValidatorMock.Object,
+            _removeStatusPeriodValidatorMock.Object);
     }
 
     [Test]

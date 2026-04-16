@@ -1,10 +1,12 @@
 using PlayerService.Application.Commands.Player.AddPlayerAlias;
 using PlayerService.Application.Commands.Player.AssignPlayerExternalId;
 using PlayerService.Application.Commands.Player.ChangePlayerStatus;
+using PlayerService.Application.Commands.Player.InsertPlayerStatusPeriod;
 using PlayerService.Application.Commands.Player.PromotePlayerAliasToPrimary;
 using PlayerService.Application.Commands.Player.RegisterPlayer;
 using PlayerService.Application.Commands.Player.RemovePlayerAlias;
 using PlayerService.Application.Commands.Player.RemovePlayerExternalId;
+using PlayerService.Application.Commands.Player.RemovePlayerStatusPeriod;
 using PlayerService.Application.Commands.Player.UpdatePlayerCoreAttributes;
 using PlayerService.Domain.Enums;
 using PlayerService.Domain.ValueObjects;
@@ -62,5 +64,18 @@ public static class ValidCommands
         PlayerId: playerId ?? PlayerId.New(),
         NewStatus: PlayerStatus.Retired,
         EffectiveFrom: new DateOnly(1957, 1, 5)
+    );
+
+    public static InsertPlayerStatusPeriodCommand InsertPlayerStatusPeriod(PlayerId? playerId = null) => new(
+        PlayerId: playerId ?? PlayerId.New(),
+        Status: PlayerStatus.Inactive,
+        EffectiveFrom: new DateOnly(1947, 9, 1),
+        EffectiveTo: new DateOnly(1948, 4, 1)
+    );
+
+    public static RemovePlayerStatusPeriodCommand RemovePlayerStatusPeriod(
+        PlayerId? playerId = null, PlayerStatusPeriodId? periodId = null) => new(
+        PlayerId: playerId ?? PlayerId.New(),
+        PeriodId: periodId ?? PlayerStatusPeriodId.New()
     );
 }

@@ -77,6 +77,22 @@ public sealed class PlayerOutboxEventMapper : IOutboxEventMapper
             EffectiveFrom: e.EffectiveFrom,
             OccurredAt: e.OccurredAt),
 
+        PlayerStatusPeriodInserted e => new Contract.PlayerStatusPeriodInserted(
+            PlayerId: e.PlayerId.Value,
+            Status: (Contract.PlayerStatus)(int)e.Status,
+            EffectiveFrom: e.EffectiveFrom,
+            EffectiveTo: e.EffectiveTo,
+            OccurredAt: e.OccurredAt),
+
+        PlayerStatusPeriodRemoved e => new Contract.PlayerStatusPeriodRemoved(
+            PlayerId: e.PlayerId.Value,
+            RemovedPeriodId: e.RemovedPeriodId.Value,
+            RemovedStatus: (Contract.PlayerStatus)(int)e.RemovedStatus,
+            AbsorbingPeriodId: e.AbsorbingPeriodId.Value,
+            AbsorbingEffectiveFrom: e.AbsorbingEffectiveFrom,
+            AbsorbingEffectiveTo: e.AbsorbingEffectiveTo,
+            OccurredAt: e.OccurredAt),
+
         _ => throw new InvalidOperationException(
             $"No outbox contract mapping defined for domain event '{domainEvent.GetType().Name}'.")
     };
