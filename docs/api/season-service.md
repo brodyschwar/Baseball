@@ -80,6 +80,18 @@ Season metadata and team alignment. Does **not** include the game schedule — c
 }
 ```
 
+### `SeasonSummary`
+
+Lightweight season summary returned by `ListSeasonsByLeague`. Does not embed team or game lists.
+
+```json
+{
+  "league_id": "string (GUID)",
+  "year": 2024,
+  "team_count": 30
+}
+```
+
 ---
 
 ## Queries
@@ -244,6 +256,34 @@ Returns the highest year in which a season exists for the given league, regardle
   "found": true
 }
 ```
+
+---
+
+### `ListSeasonsByLeague`
+
+Returns all seasons for a league as lightweight `SeasonSummary` objects. Ordered by year ascending. Intended for frontend use — the bounded result set (≤ ~150 seasons) makes pagination unnecessary.
+
+**gRPC:** `/baseball.season.v1.SeasonQueryService/ListSeasonsByLeague`
+**HTTP:** `GET /api/v1/seasons/{league_id}`
+
+**Request:**
+```json
+{ "league_id": "string (GUID)" }
+```
+
+**Response:**
+```json
+{
+  "seasons": [
+    { "league_id": "string (GUID)", "year": 2022, "team_count": 30 },
+    { "league_id": "string (GUID)", "year": 2023, "team_count": 30 }
+  ]
+}
+```
+
+**Validation:** `league_id` must be a non-empty valid GUID.
+
+**Notes:** Returns an empty list when no seasons exist for the league — never `NOT_FOUND`.
 
 ---
 

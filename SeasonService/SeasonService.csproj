@@ -12,7 +12,7 @@
 
     <ItemGroup>
         <PackageReference Include="Baseball.Contracts.League" Version="0.1.1" />
-        <PackageReference Include="Baseball.Contracts.Season" Version="0.2.1" />
+        <PackageReference Include="Baseball.Contracts.Season" Version="0.3.0" />
         <PackageReference Include="Baseball.Contracts.Stadium" Version="0.1.1" />
         <PackageReference Include="Baseball.Contracts.Team" Version="0.1.1" />
         <PackageReference Include="Microsoft.AspNetCore.Grpc.JsonTranscoding" Version="10.0.0" />

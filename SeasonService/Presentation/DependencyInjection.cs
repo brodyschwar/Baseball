@@ -9,6 +9,7 @@ using SeasonService.Presentation.GRPC.Season.GetSeason;
 using SeasonService.Presentation.GRPC.Season.GetSeasonSchedule;
 using SeasonService.Presentation.GRPC.Season.GetTeamSchedule;
 using SeasonService.Presentation.GRPC.Season.GetTeamSeason;
+using SeasonService.Presentation.GRPC.Season.ListSeasonsByLeague;
 using SeasonService.Presentation.GRPC.Season.Validators;
 using SeasonService.Presentation.Interceptors;
 
@@ -56,6 +57,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<GetScheduledGameRequest>,     GetScheduledGameRequestValidator>();
         services.AddSingleton<IValidator<GetGamesOnDateRequest>,       GetGamesOnDateRequestValidator>();
         services.AddSingleton<IValidator<GetMostRecentSeasonRequest>,  GetMostRecentSeasonRequestValidator>();
+        services.AddSingleton<IValidator<ListSeasonsByLeagueRequest>,  ListSeasonsByLeagueRequestValidator>();
     }
 
     private static void RegisterQueryHandlers(IServiceCollection services)
@@ -67,5 +69,6 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetScheduledGameQuery,    GetScheduledGameResponse>,    GetScheduledGameQueryHandler>();
         services.AddScoped<IQueryHandler<GetGamesOnDateQuery,      GetGamesOnDateResponse>,      GetGamesOnDateQueryHandler>();
         services.AddScoped<IQueryHandler<GetMostRecentSeasonQuery, GetMostRecentSeasonResponse>, GetMostRecentSeasonQueryHandler>();
+        services.AddScoped<IQueryHandler<ListSeasonsByLeagueQuery, ListSeasonsByLeagueResponse>, ListSeasonsByLeagueQueryHandler>();
     }
 }

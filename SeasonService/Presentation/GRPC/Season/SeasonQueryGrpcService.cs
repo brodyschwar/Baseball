@@ -10,6 +10,7 @@ using SeasonService.Presentation.GRPC.Season.GetSeason;
 using SeasonService.Presentation.GRPC.Season.GetSeasonSchedule;
 using SeasonService.Presentation.GRPC.Season.GetTeamSchedule;
 using SeasonService.Presentation.GRPC.Season.GetTeamSeason;
+using SeasonService.Presentation.GRPC.Season.ListSeasonsByLeague;
 using ProtoGameType = Baseball.Contracts.Season.V1.GameType;
 
 namespace SeasonService.Presentation.GRPC.Season;
@@ -22,7 +23,8 @@ public class SeasonQueryGrpcService(
     IValidator<GetTeamScheduleRequest>     _getTeamScheduleValidator,
     IValidator<GetScheduledGameRequest>    _getScheduledGameValidator,
     IValidator<GetGamesOnDateRequest>      _getGamesOnDateValidator,
-    IValidator<GetMostRecentSeasonRequest> _getMostRecentSeasonValidator)
+    IValidator<GetMostRecentSeasonRequest>     _getMostRecentSeasonValidator,
+    IValidator<ListSeasonsByLeagueRequest>     _listSeasonsByLeagueValidator)
     : SeasonQueryService.SeasonQueryServiceBase
 {
     public override async Task<GetSeasonResponse> GetSeason(
@@ -128,6 +130,19 @@ public class SeasonQueryGrpcService(
 
         var query = new GetMostRecentSeasonQuery(Guid.Parse(request.LeagueId));
         var result = await Handler<GetMostRecentSeasonQuery, GetMostRecentSeasonResponse>()
+            .HandleAsync(query, context.CancellationToken);
+
+        if (result.IsError) throw result.Errors.ToRpcException();
+        return result.Value;
+    }
+
+    public override async Task<ListSeasonsByLeagueResponse> ListSeasonsByLeague(
+        ListSeasonsByLeagueRequest request, ServerCallContext context)
+    {
+        _listSeasonsByLeagueValidator.EnsureValid(request);
+
+        var query = new ListSeasonsByLeagueQuery(Guid.Parse(request.LeagueId));
+        var result = await Handler<ListSeasonsByLeagueQuery, ListSeasonsByLeagueResponse>()
             .HandleAsync(query, context.CancellationToken);
 
         if (result.IsError) throw result.Errors.ToRpcException();

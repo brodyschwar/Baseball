@@ -175,6 +175,7 @@ Handlers for these queries return proto response types directly and are register
 | `GetScheduledGameQuery(ScheduledGameId)` | Single game lookup. |
 | `GetGamesOnDateQuery(LeagueId, int Year, DateOnly)` | All games scheduled for a given date. Uses date index on `scheduled_at`. |
 | `GetMostRecentSeasonQuery(LeagueId)` | Highest `year` in `seasons` where `league_id = :leagueId` and at least one game exists. |
+| `ListSeasonsByLeagueQuery(LeagueId)` | All seasons for a league as lightweight summaries (`league_id`, `year`, `team_count`), ordered by year ascending. Returns empty list when none exist. |
 
 ---
 
