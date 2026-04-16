@@ -404,7 +404,7 @@ Marks an alias as the primary display name for this player.
 
 ### `ChangePlayerStatus`
 
-Opens a new `PlayerStatusPeriod` with the given status and `effective_from` date. Closes the current open period at `effective_from - 1 day`. Historical back-dating is allowed; future-dating is **not** (a player cannot be declared retired before it happens).
+Closes the current open `PlayerStatusPeriod` at `effective_from - 1 day` and opens a new period with the given status. Historical back-dating is allowed; future-dating is **not** (a player cannot be declared retired before it happens).
 
 **gRPC:** `/baseball.player.v1.PlayerCommandService/ChangePlayerStatus`
 **HTTP:** `POST /api/v1/players/{player_id}/status`
@@ -417,5 +417,38 @@ Opens a new `PlayerStatusPeriod` with the given status and `effective_from` date
   "effective_from": { "year": 2024, "month": 11, "day": 4 }
 }
 ```
+
+**Response:** `{}`
+
+---
+
+### `InsertPlayerStatusPeriod`
+
+Inserts a status period into a player's status history with explicit `effective_from` and optional `effective_to` bounds. Use this to back-fill or correct historical periods. If `effective_to` is omitted, this replaces the current open (tail) period.
+
+**gRPC:** `/baseball.player.v1.PlayerCommandService/InsertPlayerStatusPeriod`
+**HTTP:** `POST /api/v1/players/{player_id}/status-history`
+
+**Request body:**
+```json
+{
+  "player_id": "string (GUID)",
+  "status": "PLAYER_STATUS_INACTIVE",
+  "effective_from": { "year": 2023, "month": 5, "day": 1 },
+  "effective_to": { "year": 2023, "month": 9, "day": 30 }
+}
+```
+`effective_to` is optional. Omitting it makes this a tail insert that opens a new current period.
+
+**Response:** `{}`
+
+---
+
+### `RemovePlayerStatusPeriod`
+
+Removes a specific status period from a player's status history by `period_id`. The service enforces history integrity — not all periods can be removed (e.g., the sole remaining period).
+
+**gRPC:** `/baseball.player.v1.PlayerCommandService/RemovePlayerStatusPeriod`
+**HTTP:** `DELETE /api/v1/players/{player_id}/status-history/{period_id}`
 
 **Response:** `{}`
