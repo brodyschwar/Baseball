@@ -33,12 +33,6 @@ public static class TeamDomainErrors
             "Team.CannotRemovePrimaryAlias",
             "Cannot remove the primary alias. Promote another alias first or change the team identity.");
 
-    public static Error AliasMismatchesCurrentIdentity =>
-        Error.Validation(
-            "Team.AliasMismatchesCurrentIdentity",
-            "The alias being promoted does not match the current identity's full name. " +
-            "Use ChangeTeamIdentity to change the canonical name, then promote the new primary alias.");
-
     // ── Not found (intra-aggregate) ───────────────────────────────────────────
     public static Error AliasNotFound(TeamAliasId aliasId) =>
         Error.NotFound("Team.AliasNotFound", $"Alias {aliasId.Value} does not exist on this team.");

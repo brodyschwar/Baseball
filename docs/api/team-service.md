@@ -239,6 +239,31 @@ Summary list of all teams. `as_of_date` filters to teams with an identity active
 
 ---
 
+### `GetTeamSummariesByIds`
+
+Batch lightweight summary lookup — returns current names only (no identity history). Designed for downstream services that need to display team names without hydrating the full aggregate.
+
+**gRPC:** `/baseball.team.v1.TeamQueryService/GetTeamSummariesByIds`
+**HTTP:** `GET /api/v1/teams/summaries?team_ids=<guid>&team_ids=<guid>`
+
+**Request:**
+```json
+{
+  "team_ids": ["string (GUID)", "string (GUID)"]
+}
+```
+
+**Response:**
+```json
+{ "teams": [ /* TeamSummary[] */ ] }
+```
+
+**Validation:** `team_ids` must be non-empty; each element must be a valid GUID.
+
+**Notes:** Returns an empty list when none of the IDs match — never `NOT_FOUND`. IDs with no matching team are silently omitted from the response.
+
+---
+
 ## Commands
 
 gRPC service: `baseball.team.v1.TeamCommandService`

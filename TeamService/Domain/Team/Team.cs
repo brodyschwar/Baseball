@@ -342,9 +342,6 @@ public class Team : AggregateRoot<TeamId>
 
         if (alias.IsPrimary) return Result.Success;
 
-        if (alias.NormalizedValue != NameNormalization.Normalize(CurrentFullName))
-            return TeamDomainErrors.AliasMismatchesCurrentIdentity;
-
         var demoted = _aliases.SingleOrDefault(a => a.IsPrimary);
         if (demoted is null) return TeamDomainErrors.PrimaryAliasInvariantViolated;
         demoted.Demote();
@@ -387,13 +384,6 @@ public class Team : AggregateRoot<TeamId>
             throw new DomainException("Team must have at least one alias.");
         if (_aliases.Count(a => a.IsPrimary) != 1)
             throw new DomainException("Team must have exactly one primary alias.");
-
-        var primary = _aliases.Single(a => a.IsPrimary);
-        var expectedNormalized = NameNormalization.Normalize(CurrentFullName);
-        if (primary.NormalizedValue != expectedNormalized)
-            throw new DomainException(
-                $"Primary alias normalized value '{primary.NormalizedValue}' does not match " +
-                $"the normalized current full name '{expectedNormalized}'.");
 
         EnsureUniqueAliasNormalizedValues();
         EnsureNoDuplicateExternalIds(_externalIds);

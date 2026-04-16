@@ -9,6 +9,7 @@ using TeamService.Presentation.GRPC.Team.GetTeamByExternalId;
 using TeamService.Presentation.GRPC.Team.GetTeamById;
 using TeamService.Presentation.GRPC.Team.GetTeamIdentityOn;
 using TeamService.Presentation.GRPC.Team.GetTeamsByIds;
+using TeamService.Presentation.GRPC.Team.GetTeamSummariesByIds;
 using TeamService.Presentation.GRPC.Team.ResolveTeamByName;
 
 namespace TeamService.Presentation.GRPC.Team;
@@ -19,7 +20,8 @@ public class TeamQueryGrpcService(
     IValidator<GetTeamsByIdsRequest>        _getByIdsValidator,
     IValidator<GetTeamByExternalIdRequest>  _getByExternalIdValidator,
     IValidator<GetTeamIdentityOnRequest>    _getIdentityOnValidator,
-    IValidator<ResolveTeamByNameRequest>    _resolveValidator)
+    IValidator<ResolveTeamByNameRequest>            _resolveValidator,
+    IValidator<GetTeamSummariesByIdsRequest>        _getTeamSummariesByIdsValidator)
     : TeamQueryService.TeamQueryServiceBase
 {
     public override async Task<GetTeamByIdResponse> GetTeamById(
@@ -101,6 +103,19 @@ public class TeamQueryGrpcService(
 
         var query = new GetAllTeamsQuery(asOfDate);
         var result = await Handler<GetAllTeamsQuery, GetAllTeamsResponse>()
+            .HandleAsync(query, context.CancellationToken);
+
+        if (result.IsError) throw result.Errors.ToRpcException();
+        return result.Value;
+    }
+
+    public override async Task<GetTeamSummariesByIdsResponse> GetTeamSummariesByIds(
+        GetTeamSummariesByIdsRequest request, ServerCallContext context)
+    {
+        var validation = _getTeamSummariesByIdsValidator.ValidateRequest(request);
+        if (validation.IsError) throw validation.Errors.ToRpcException();
+        var query = new GetTeamSummariesByIdsQuery(request.TeamIds.Select(Guid.Parse).ToList());
+        var result = await Handler<GetTeamSummariesByIdsQuery, GetTeamSummariesByIdsResponse>()
             .HandleAsync(query, context.CancellationToken);
 
         if (result.IsError) throw result.Errors.ToRpcException();

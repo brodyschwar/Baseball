@@ -12,6 +12,7 @@ using TeamService.Presentation.GRPC.Team.GetTeamByExternalId;
 using TeamService.Presentation.GRPC.Team.GetTeamById;
 using TeamService.Presentation.GRPC.Team.GetTeamIdentityOn;
 using TeamService.Presentation.GRPC.Team.GetTeamsByIds;
+using TeamService.Presentation.GRPC.Team.GetTeamSummariesByIds;
 using TeamService.Presentation.GRPC.Team.ResolveTeamByName;
 using TeamService.Presentation.GRPC.Team.Translators;
 using TeamService.Presentation.GRPC.Team.Validators;
@@ -66,6 +67,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<GetTeamByExternalIdRequest>,           GetTeamByExternalIdRequestValidator>();
         services.AddSingleton<IValidator<GetTeamIdentityOnRequest>,             GetTeamIdentityOnRequestValidator>();
         services.AddSingleton<IValidator<ResolveTeamByNameRequest>,             ResolveTeamByNameRequestValidator>();
+        services.AddSingleton<IValidator<GetTeamSummariesByIdsRequest>,         GetTeamSummariesByIdsRequestValidator>();
     }
 
     private static void RegisterQueryHandlers(IServiceCollection services)
@@ -75,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetTeamByExternalIdQuery,  GetTeamByExternalIdResponse>,  GetTeamByExternalIdQueryHandler>();
         services.AddScoped<IQueryHandler<GetTeamIdentityOnQuery,    GetTeamIdentityOnResponse>,    GetTeamIdentityOnQueryHandler>();
         services.AddScoped<IQueryHandler<ResolveTeamByNameQuery,    ResolveTeamByNameResponse>,    ResolveTeamByNameQueryHandler>();
-        services.AddScoped<IQueryHandler<GetAllTeamsQuery,          GetAllTeamsResponse>,          GetAllTeamsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetAllTeamsQuery,                  GetAllTeamsResponse>,                  GetAllTeamsQueryHandler>();
+        services.AddScoped<IQueryHandler<GetTeamSummariesByIdsQuery,    GetTeamSummariesByIdsResponse>,    GetTeamSummariesByIdsQueryHandler>();
     }
 }

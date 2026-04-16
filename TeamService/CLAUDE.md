@@ -178,6 +178,7 @@ The abbreviation on `TeamIdentityPeriod` is **not** the primary lookup mechanism
 | `GetTeamIdentityOn(TeamId, DateOnly)` | Returns the `TeamIdentityPeriod` active on that date. **Primary read path for historical consumers** (Season Service, Game Data Service). Returns `NotFound` if date precedes the franchise's founding period. |
 | `ResolveTeamByName(name, asOfDate?, limit)` | Fuzzy name resolution against the alias ledger. Returns scored candidates `(TeamId, score, matchedAlias)`. `asOfDate`, if provided, restricts to teams with an identity period active on that date. |
 | `GetAllTeams` | List of all teams. Returns summary projection (no nested history). |
+| `GetTeamSummariesByIds` | Batch lookup by a list of `TeamId`s. Returns `TeamSummary` (current name/abbreviation only) for each matched team. Empty list for no matches — never `NOT_FOUND`. |
 
 ---
 
