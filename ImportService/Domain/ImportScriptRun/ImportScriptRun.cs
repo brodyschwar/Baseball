@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ImportService.Domain.Enums;
 using ImportService.Domain.Events;
 using ImportService.Domain.ValueObjects;
@@ -112,7 +113,7 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
         ImportScriptRunId id,
         string scriptId,
         string scriptName,
-        string parametersJson,
+        string? parametersJson,
         ConflictMode conflictMode,
         FailureMode failureMode,
         ImportScriptRunStatus status,
@@ -194,6 +195,9 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
             SucceededItems++;
         else
             FailedItems++;
+
+        Debug.Assert(SucceededItems + FailedItems == ProcessedItems,
+            "Item counter invariant violated: SucceededItems + FailedItems must equal ProcessedItems.");
 
         // Update the running step's counters by replacing the entry.
         var idx = _stepResults.FindLastIndex(r => r.Status == StepStatus.Running);

@@ -17,6 +17,8 @@ public class GetImportJobRowsQueryHandler(IImportDbQueryContext db)
             .Where(r => r.ImportJobId == query.ImportJobId.Value);
 
         if (query.Status.HasValue)
+            // import_rows.status is stored as the enum member name (e.g. "Pending", "Succeeded").
+            // Renaming any ImportRowStatus member must be accompanied by a data migration.
             q = q.Where(r => r.Status == query.Status.Value.ToString());
 
         var totalCount = await q.CountAsync(cancellationToken);
