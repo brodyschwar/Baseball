@@ -38,4 +38,14 @@ public class ImportJobProcessor(
         jobRepository.Update(job);
         await unitOfWork.CommitAsync(ct);
     }
+
+    public async Task MarkFailedAsync(ImportJobId jobId, CancellationToken ct)
+    {
+        var result = await jobRepository.GetByIdAsync(jobId, ct);
+        if (result.IsError) return;
+        var job = result.Value;
+        job.MarkFailed(timeProvider);
+        jobRepository.Update(job);
+        await unitOfWork.CommitAsync(ct);
+    }
 }

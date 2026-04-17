@@ -85,7 +85,10 @@ public sealed class ImportPollingWorker(
         // Phase 2 — Normal row processing
         var batch = await rowRepository.GetPendingBatchAsync(options.Value.BatchSize, ct);
         foreach (var row in batch)
-            await ProcessRowAsync(row, jobRepository, rowProcessor, pipelineDispatcher, timeProvider, ct);
+        {
+            var halt = await ProcessRowAsync(row, jobRepository, jobProcessor, rowProcessor, pipelineDispatcher, timeProvider, ct);
+            if (halt) break;
+        }
     }
 
     /// <summary>
@@ -149,12 +152,13 @@ public sealed class ImportPollingWorker(
     }
 
     /// <summary>
-    /// Resolve → Load for a single row. If a pre-resolved action is stored on the row
-    /// (AllOrNothing post-resolution), it is used directly without re-calling ResolveAsync.
+    /// Resolve → Load for a single row. Returns <c>true</c> when the batch loop should halt
+    /// (i.e., the row failed and the job's <see cref="FailureMode"/> is <c>StopOnFirstFailure</c>).
     /// </summary>
-    private async Task ProcessRowAsync(
+    private async Task<bool> ProcessRowAsync(
         ImportRow row,
         IImportJobRepository jobRepository,
+        IImportJobProcessor jobProcessor,
         IImportRowProcessor rowProcessor,
         IImportPipelineDispatcher pipelineDispatcher,
         TimeProvider timeProvider,
@@ -163,6 +167,7 @@ public sealed class ImportPollingWorker(
         await rowProcessor.ClaimAsync(row.Id, ct);
 
         var now = timeProvider.GetUtcNow();
+        bool succeeded;
         try
         {
             ResolvedAction action;
@@ -183,15 +188,18 @@ public sealed class ImportPollingWorker(
             {
                 case SkipAction:
                     await rowProcessor.CompleteAsync(row.Id, now, ct);
+                    succeeded = true;
                     break;
 
                 case FailAction fail:
                     await rowProcessor.FailAsync(row.Id, fail.Reason, now, ct);
+                    succeeded = false;
                     break;
 
                 default:
                     var result = await pipelineDispatcher.LoadAsync(action, ct);
-                    if (result.IsSuccess)
+                    succeeded = result.IsSuccess;
+                    if (succeeded)
                         await rowProcessor.CompleteAsync(row.Id, now, ct);
                     else
                         await rowProcessor.FailAsync(row.Id, result.ErrorMessage!, now, ct);
@@ -203,7 +211,20 @@ public sealed class ImportPollingWorker(
             logger.LogError(ex, "Unhandled exception processing row {RowId} (entityType={EntityType})",
                 row.Id.Value, row.EntityType);
             await rowProcessor.FailAsync(row.Id, $"Unexpected error: {ex.Message}", now, ct);
+            succeeded = false;
         }
+
+        if (succeeded)
+            return false;
+
+        var jobResult = await jobRepository.GetByIdAsync(row.ImportJobId, ct);
+        if (!jobResult.IsError && jobResult.Value.FailureMode == FailureMode.StopOnFirstFailure)
+        {
+            await jobProcessor.MarkFailedAsync(row.ImportJobId, ct);
+            return true;
+        }
+
+        return false;
     }
 
     private async Task<ResolvedAction> ResolveRowAsync(

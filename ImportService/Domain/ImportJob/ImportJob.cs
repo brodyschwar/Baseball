@@ -170,6 +170,22 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
     }
 
     /// <summary>
+    /// Immediately transitions <c>Processing → Failed</c> for a <see cref="FailureMode.StopOnFirstFailure"/> abort.
+    /// Remaining rows are left <c>Pending</c> — their counts are not reflected here.
+    /// </summary>
+    public void MarkFailed(TimeProvider timeProvider)
+    {
+        if (Status != ImportJobStatus.Processing)
+            throw new DomainException(ImportJobDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportJobStatus.Failed)));
+
+        var now = timeProvider.GetUtcNow();
+        Status = ImportJobStatus.Failed;
+        CompletedAt = now;
+
+        Raise(new ImportJobFailed(Id, SucceededRows, FailedRows, now, now));
+    }
+
+    /// <summary>
     /// Records the outcome of one row. Increments the appropriate counter and auto-transitions
     /// to <c>Completed</c> or <c>Failed</c> when all rows have been accounted for.
     /// </summary>

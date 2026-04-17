@@ -11,4 +11,5 @@ public interface IImportJobProcessor
     Task MarkResolvingAsync(ImportJobId jobId, CancellationToken ct);
     Task MarkResolutionFailedAsync(ImportJobId jobId, CancellationToken ct);
     Task MarkProcessingAsync(ImportJobId jobId, CancellationToken ct);
+    Task MarkFailedAsync(ImportJobId jobId, CancellationToken ct);
 }
