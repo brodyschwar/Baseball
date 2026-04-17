@@ -30,17 +30,27 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
             j.CreatedAt,
             j.CompletedAt));
 
-    IQueryable<ImportRowDto> IImportDbQueryContext.ImportRows =>
-        ImportRows.AsNoTracking().Select(r => new ImportRowDto(
-            r.Id,
-            r.ImportJobId,
-            r.EntityType,
-            r.Source,
-            r.ExternalId,
-            r.ResolvedAction,
-            r.Status,
-            r.ErrorMessage,
-            r.ProcessedAt));
+    public async Task<(int TotalCount, List<ImportRowDto> Items)> GetJobRowsPagedAsync(
+        Guid jobId, string? status, int page, int pageSize, CancellationToken ct)
+    {
+        var q = ImportRows.AsNoTracking().Where(r => r.ImportJobId == jobId);
+
+        if (status is not null)
+            q = q.Where(r => r.Status == status);
+
+        var totalCount = await q.CountAsync(ct);
+
+        var items = await q
+            .OrderBy(r => r.ExternalId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(r => new ImportRowDto(
+                r.Id, r.ImportJobId, r.EntityType, r.Source, r.ExternalId,
+                r.ResolvedAction, r.Status, r.ErrorMessage, r.ProcessedAt))
+            .ToListAsync(ct);
+
+        return (totalCount, items);
+    }
 
     public Task<ImportJobDto?> GetJobByIdAsync(Guid id, CancellationToken ct) =>
         ImportJobs.AsNoTracking()
@@ -55,6 +65,12 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
     public Task<List<Guid>> GetPendingAllOrNothingJobIdsAsync(CancellationToken ct) =>
         ImportJobs.AsNoTracking()
             .Where(j => j.Status == "Pending" && j.AllOrNothing)
+            .Select(j => j.Id)
+            .ToListAsync(ct);
+
+    public Task<List<Guid>> GetPendingNormalJobIdsAsync(CancellationToken ct) =>
+        ImportJobs.AsNoTracking()
+            .Where(j => j.Status == "Pending" && !j.AllOrNothing)
             .Select(j => j.Id)
             .ToListAsync(ct);
 

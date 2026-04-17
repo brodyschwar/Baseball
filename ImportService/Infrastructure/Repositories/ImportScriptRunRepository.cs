@@ -88,6 +88,28 @@ public sealed class ImportScriptRunRepository
             r => r.ScriptId == scriptId && r.Status == ImportScriptRunStatus.Running.ToString(),
             cancellationToken);
 
+    public async Task<IReadOnlyList<ImportScriptRun>> GetAllRunningAsync(CancellationToken cancellationToken = default)
+    {
+        var models = await _dbContext.ImportScriptRuns
+            .Where(r => r.Status == ImportScriptRunStatus.Running.ToString())
+            .ToListAsync(cancellationToken);
+
+        var runs = new List<ImportScriptRun>(models.Count);
+        foreach (var model in models)
+        {
+            var result = _rehydrator.Rehydrate(model);
+            if (result.IsError)
+            {
+                _logger.LogWarning("Failed to rehydrate ImportScriptRun {RunId} during orphan recovery: {Error}",
+                    model.Id, result.FirstError.Description);
+                continue;
+            }
+            TrackExisting(result.Value.Id, result.Value, model);
+            runs.Add(result.Value);
+        }
+        return runs;
+    }
+
     public async Task<IReadOnlyList<ImportScriptRun>> GetByScriptIdAsync(
         string scriptId, int page, int pageSize, CancellationToken cancellationToken = default)
     {

@@ -85,18 +85,9 @@ public abstract class SynchronizedRepository<TAggregateRoot, TId, TPersistenceMo
 
     public ErrorOr<Success> Synchronize()
     {
-        foreach (var (id, aggregate) in _pending)
-        {
-            var model = _createPersistenceModelInstance(id);
-            var mapResult = _mapper.Map(aggregate, model);
-            if (mapResult.IsError) return mapResult.Errors;
-
-            var addResult = AddPersistenceModel(model);
-            if (addResult.IsError) return addResult.Errors;
-
-            aggregate.ClearDomainEvents();
-        }
-
+        // Step 1: Re-map mutations on aggregates that were loaded from the DB this scope.
+        // _cache is NOT cleared after each commit so that multiple CommitAsync calls within
+        // the same DI scope (e.g. MarkStarted → BeginStep → CompleteStep) all persist correctly.
         foreach (var (_, (aggregate, model)) in _cache)
         {
             var mapResult = _mapper.Map(aggregate, model);
@@ -108,17 +99,32 @@ public abstract class SynchronizedRepository<TAggregateRoot, TId, TPersistenceMo
             aggregate.ClearDomainEvents();
         }
 
+        // Step 2: Insert newly-added aggregates and promote them into _cache so that any
+        // mutations made after the first CommitAsync are picked up by subsequent syncs.
+        foreach (var (id, aggregate) in _pending)
+        {
+            var model = _createPersistenceModelInstance(id);
+            var mapResult = _mapper.Map(aggregate, model);
+            if (mapResult.IsError) return mapResult.Errors;
+
+            var addResult = AddPersistenceModel(model);
+            if (addResult.IsError) return addResult.Errors;
+
+            aggregate.ClearDomainEvents();
+            _cache[id] = (aggregate, model);
+        }
+        _pending.Clear();
+
+        // Step 3: Delete removals and evict from cache.
         foreach (var (id, aggregate) in _removables)
         {
+            _cache.Remove(id);
             var stub = _createPersistenceModelInstance(id);
             var deleteResult = DeletePersistenceModel(stub);
             if (deleteResult.IsError) return deleteResult.Errors;
 
             aggregate.ClearDomainEvents();
         }
-
-        _pending.Clear();
-        _cache.Clear();
         _removables.Clear();
 
         return Result.Success;

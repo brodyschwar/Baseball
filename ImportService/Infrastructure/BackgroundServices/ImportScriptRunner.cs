@@ -27,6 +27,8 @@ public sealed class ImportScriptRunner(
         logger.LogInformation("Import script runner started (interval={Interval}s)",
             options.Value.PollingIntervalSeconds);
 
+        await RecoverOrphanedRunsAsync(stoppingToken);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -186,6 +188,41 @@ public sealed class ImportScriptRunner(
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// On startup, marks any runs left in <c>Running</c> state as <c>Failed</c>.
+    /// These are orphans from a previous instance that crashed mid-execution.
+    /// </summary>
+    private async Task RecoverOrphanedRunsAsync(CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var sp         = scope.ServiceProvider;
+            var repository = sp.GetRequiredService<IImportScriptRunRepository>();
+            var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
+            var time       = sp.GetRequiredService<TimeProvider>();
+
+            var orphaned = await repository.GetAllRunningAsync(ct);
+            if (orphaned.Count == 0) return;
+
+            foreach (var run in orphaned)
+            {
+                logger.LogWarning(
+                    "Recovering orphaned run {RunId} for script '{ScriptId}' — marking Failed",
+                    run.Id.Value, run.ScriptId);
+                run.MarkFailed("Service restarted while this run was in progress.", time);
+            }
+
+            var commitResult = await unitOfWork.CommitAsync(ct);
+            if (commitResult.IsError)
+                logger.LogError("Failed to persist orphan recovery: {Error}", commitResult.FirstError.Description);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Unhandled exception during orphan recovery on startup");
+        }
+    }
 
     /// <summary>Fails a run that hasn't started yet (no channel registered).</summary>
     private async Task FailRunEarlyAsync(

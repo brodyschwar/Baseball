@@ -8,6 +8,7 @@ using ImportService.Application.Dispatchers;
 using ImportService.Application.Models;
 using ImportService.Application.Queries.GetImportJob;
 using ImportService.Application.Queries.GetImportJobRows;
+using ImportService.Application.Queries.GetImportScript;
 using ImportService.Application.Queries.GetImportScriptRun;
 using ImportService.Application.Queries.GetPendingRowsBatch;
 using ImportService.Application.Queries.ListImportScriptRuns;
@@ -39,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetImportJobQuery, ImportJobDto>, GetImportJobQueryHandler>();
         services.AddScoped<IQueryHandler<GetImportJobRowsQuery, PagedResult<ImportRowDto>>, GetImportJobRowsQueryHandler>();
         services.AddScoped<IQueryHandler<GetPendingRowsBatchQuery, IReadOnlyList<ImportRow>>, GetPendingRowsBatchQueryHandler>();
+        services.AddScoped<IQueryHandler<GetImportScriptQuery, ImportScriptDto>, GetImportScriptQueryHandler>();
         services.AddScoped<IQueryHandler<ListImportScriptsQuery, IReadOnlyList<ImportScriptDto>>, ListImportScriptsQueryHandler>();
         services.AddScoped<IQueryHandler<GetImportScriptRunQuery, ImportScriptRunDto>, GetImportScriptRunQueryHandler>();
         services.AddScoped<IQueryHandler<ListImportScriptRunsQuery, PagedResult<ImportScriptRunDto>>, ListImportScriptRunsQueryHandler>();

@@ -109,7 +109,8 @@ public static class DependencyInjection
             sp => new PipelineDispatchEntry<Application.RowDtos.DivisionRowDto>(
                 sp.GetRequiredService<DivisionImportPipeline>()));
 
-        services.AddSingleton<IImportPipelineDispatcher, ImportPipelineDispatcher>();
+        services.AddSingleton<IImportPipelineDispatcher>(sp =>
+            new ImportPipelineDispatcher(sp.GetServices<IPipelineDispatchEntry>()));
 
         // ── Scripts Infrastructure ─────────────────────────────────────────────
         // IImportScript implementations are registered individually as the interface

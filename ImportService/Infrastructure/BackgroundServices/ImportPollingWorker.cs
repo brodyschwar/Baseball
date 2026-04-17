@@ -80,6 +80,14 @@ public sealed class ImportPollingWorker(
                 pipelineDispatcher, timeProvider, ct);
         }
 
+        // Phase 1b — Transition non-AllOrNothing Pending jobs → Processing
+        var pendingNormalJobIds = await queryContext.GetPendingNormalJobIdsAsync(ct);
+        foreach (var rawId in pendingNormalJobIds)
+        {
+            var jobId = ImportJobId.From(rawId);
+            await jobProcessor.MarkProcessingAsync(jobId, ct);
+        }
+
         // Phase 2 — Normal row processing
         var batch = await rowRepository.GetPendingBatchAsync(options.Value.BatchSize, ct);
         foreach (var row in batch)

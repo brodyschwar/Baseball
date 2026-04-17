@@ -18,6 +18,13 @@ public interface IImportScriptRunRepository : IRepository<ImportScriptRun, Impor
     /// </summary>
     Task<bool> HasRunningRunAsync(string scriptId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Returns all runs currently in <see cref="ImportScriptRunStatus.Running"/> state.
+    /// Used on startup to recover runs orphaned by a previous service crash.
+    /// All returned aggregates are tracked so <c>CommitAsync</c> will persist mutations.
+    /// </summary>
+    Task<IReadOnlyList<ImportScriptRun>> GetAllRunningAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ImportScriptRun>> GetByScriptIdAsync(
         string scriptId,
         int page,
