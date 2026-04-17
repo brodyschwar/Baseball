@@ -14,7 +14,8 @@ public class RetrosheetConferenceParser : ICsvParser<ConferenceRowDto>
     public IEnumerable<ConferenceRowDto> Parse(Stream csv)
     {
         var config = RetrosheetLeagueParser.CreateConfig();
-        using var reader = new CsvReader(new StreamReader(csv, leaveOpen: true), config);
+        using var streamReader = new StreamReader(csv, leaveOpen: true);
+        using var reader = new CsvReader(streamReader, config);
         reader.Context.RegisterClassMap<ConferenceRowDtoMap>();
         return reader.GetRecords<ConferenceRowDto>().ToList();
     }

@@ -39,11 +39,46 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
     public DateTimeOffset? StartedAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
 
-    private ImportScriptRun(ImportScriptRunId id) : base(id)
+    private ImportScriptRun(
+        ImportScriptRunId id,
+        string scriptId,
+        string scriptName,
+        string? parametersJson,
+        ConflictMode conflictMode,
+        FailureMode failureMode,
+        ImportScriptRunStatus status,
+        int? totalItems,
+        int processedItems,
+        int succeededItems,
+        int failedItems,
+        int currentStepIndex,
+        string? errorMessage,
+        DateTimeOffset createdAt,
+        DateTimeOffset? startedAt,
+        DateTimeOffset? completedAt) : base(id)
     {
-        ScriptId = string.Empty;
-        ScriptName = string.Empty;
-        ParametersJson = "{}";
+        if (string.IsNullOrWhiteSpace(scriptId))
+            throw new DomainException(ImportScriptRunDomainErrors.ScriptIdRequired);
+        if (string.IsNullOrWhiteSpace(scriptName))
+            throw new DomainException(ImportScriptRunDomainErrors.ScriptNameRequired);
+        if (succeededItems + failedItems > processedItems)
+            throw new DomainException(ImportScriptRunDomainErrors.ItemCountersMismatch);
+
+        ScriptId = scriptId;
+        ScriptName = scriptName;
+        ParametersJson = parametersJson ?? "{}";
+        ConflictMode = conflictMode;
+        FailureMode = failureMode;
+        Status = status;
+        TotalItems = totalItems;
+        ProcessedItems = processedItems;
+        SucceededItems = succeededItems;
+        FailedItems = failedItems;
+        CurrentStepIndex = currentStepIndex;
+        ErrorMessage = errorMessage;
+        CreatedAt = createdAt;
+        StartedAt = startedAt;
+        CompletedAt = completedAt;
     }
 
     /// <summary>
@@ -57,30 +92,14 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
         FailureMode failureMode,
         TimeProvider timeProvider)
     {
-        if (string.IsNullOrWhiteSpace(scriptId))
-            throw new DomainException(ImportScriptRunDomainErrors.ScriptIdRequired);
-        if (string.IsNullOrWhiteSpace(scriptName))
-            throw new DomainException(ImportScriptRunDomainErrors.ScriptNameRequired);
-
         var now = timeProvider.GetUtcNow();
-        var run = new ImportScriptRun(ImportScriptRunId.New())
-        {
-            ScriptId = scriptId,
-            ScriptName = scriptName,
-            ParametersJson = parametersJson ?? "{}",
-            ConflictMode = conflictMode,
-            FailureMode = failureMode,
-            Status = ImportScriptRunStatus.Pending,
-            TotalItems = null,
-            ProcessedItems = 0,
-            SucceededItems = 0,
-            FailedItems = 0,
-            CurrentStepIndex = -1,
-            ErrorMessage = null,
-            CreatedAt = now,
-            StartedAt = null,
-            CompletedAt = null,
-        };
+        var run = new ImportScriptRun(
+            ImportScriptRunId.New(),
+            scriptId, scriptName, parametersJson,
+            conflictMode, failureMode,
+            ImportScriptRunStatus.Pending,
+            null, 0, 0, 0, -1,
+            null, now, null, null);
 
         run.Raise(new ImportScriptRunCreated(run.Id, scriptId, scriptName, conflictMode, failureMode, now));
         return run;
@@ -108,24 +127,14 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
         DateTimeOffset? startedAt,
         DateTimeOffset? completedAt)
     {
-        var run = new ImportScriptRun(id)
-        {
-            ScriptId = scriptId,
-            ScriptName = scriptName,
-            ParametersJson = parametersJson,
-            ConflictMode = conflictMode,
-            FailureMode = failureMode,
-            Status = status,
-            TotalItems = totalItems,
-            ProcessedItems = processedItems,
-            SucceededItems = succeededItems,
-            FailedItems = failedItems,
-            CurrentStepIndex = currentStepIndex,
-            ErrorMessage = errorMessage,
-            CreatedAt = createdAt,
-            StartedAt = startedAt,
-            CompletedAt = completedAt,
-        };
+        var run = new ImportScriptRun(
+            id,
+            scriptId, scriptName, parametersJson,
+            conflictMode, failureMode,
+            status,
+            totalItems, processedItems, succeededItems, failedItems,
+            currentStepIndex,
+            errorMessage, createdAt, startedAt, completedAt);
         run._stepResults.AddRange(stepResults);
         return run;
     }
@@ -164,6 +173,8 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
     /// </summary>
     public void SetTotalItems(int total)
     {
+        if (total <= 0)
+            throw new DomainException(ImportScriptRunDomainErrors.TotalItemsMustBePositive);
         if (TotalItems.HasValue && total < TotalItems.Value)
             throw new DomainException(ImportScriptRunDomainErrors.TotalItemsCannotDecrease);
 

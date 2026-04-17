@@ -19,9 +19,40 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
 
-    private ImportJob(ImportJobId id) : base(id)
+    private ImportJob(
+        ImportJobId id,
+        string fileName,
+        EntityType entityType,
+        ImportSource source,
+        ConflictMode conflictMode,
+        FailureMode failureMode,
+        ImportJobStatus status,
+        bool allOrNothing,
+        int totalRows,
+        int succeededRows,
+        int failedRows,
+        DateTimeOffset createdAt,
+        DateTimeOffset? completedAt) : base(id)
     {
-        FileName = string.Empty;
+        if (string.IsNullOrWhiteSpace(fileName))
+            throw new DomainException(ImportJobDomainErrors.FileNameRequired);
+        if (totalRows <= 0)
+            throw new DomainException(ImportJobDomainErrors.TotalRowsMustBePositive);
+        if (succeededRows + failedRows > totalRows)
+            throw new DomainException(ImportJobDomainErrors.RowCountExceedsTotal);
+
+        FileName = fileName;
+        EntityType = entityType;
+        Source = source;
+        ConflictMode = conflictMode;
+        FailureMode = failureMode;
+        Status = status;
+        AllOrNothing = allOrNothing;
+        TotalRows = totalRows;
+        SucceededRows = succeededRows;
+        FailedRows = failedRows;
+        CreatedAt = createdAt;
+        CompletedAt = completedAt;
     }
 
     /// <summary>
@@ -37,27 +68,14 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
         bool allOrNothing,
         TimeProvider timeProvider)
     {
-        if (string.IsNullOrWhiteSpace(fileName))
-            throw new DomainException(ImportJobDomainErrors.FileNameRequired);
-        if (totalRows <= 0)
-            throw new DomainException(ImportJobDomainErrors.TotalRowsMustBePositive);
-
         var now = timeProvider.GetUtcNow();
-        var job = new ImportJob(ImportJobId.New())
-        {
-            FileName = fileName,
-            EntityType = entityType,
-            Source = source,
-            ConflictMode = conflictMode,
-            FailureMode = failureMode,
-            Status = ImportJobStatus.Pending,
-            AllOrNothing = allOrNothing,
-            TotalRows = totalRows,
-            SucceededRows = 0,
-            FailedRows = 0,
-            CreatedAt = now,
-            CompletedAt = null,
-        };
+        var job = new ImportJob(
+            ImportJobId.New(),
+            fileName, entityType, source,
+            conflictMode, failureMode,
+            ImportJobStatus.Pending, allOrNothing,
+            totalRows, 0, 0,
+            now, null);
 
         job.Raise(new ImportJobCreated(job.Id, fileName, entityType, source, conflictMode, failureMode, totalRows, allOrNothing, now));
         return job;
@@ -81,21 +99,13 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
         DateTimeOffset createdAt,
         DateTimeOffset? completedAt)
     {
-        return new ImportJob(id)
-        {
-            FileName = fileName,
-            EntityType = entityType,
-            Source = source,
-            ConflictMode = conflictMode,
-            FailureMode = failureMode,
-            Status = status,
-            AllOrNothing = allOrNothing,
-            TotalRows = totalRows,
-            SucceededRows = succeededRows,
-            FailedRows = failedRows,
-            CreatedAt = createdAt,
-            CompletedAt = completedAt,
-        };
+        return new ImportJob(
+            id,
+            fileName, entityType, source,
+            conflictMode, failureMode,
+            status, allOrNothing,
+            totalRows, succeededRows, failedRows,
+            createdAt, completedAt);
     }
 
     /// <summary>

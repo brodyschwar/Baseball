@@ -23,10 +23,34 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
     public DateTimeOffset? ProcessedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
-    private ImportRow(ImportRowId id) : base(id)
+    private ImportRow(
+        ImportRowId id,
+        ImportJobId importJobId,
+        EntityType entityType,
+        ImportSource source,
+        string externalId,
+        string rawPayload,
+        string? resolvedAction,
+        ImportRowStatus status,
+        string? errorMessage,
+        DateTimeOffset? processedAt,
+        DateTimeOffset createdAt) : base(id)
     {
-        ExternalId = string.Empty;
-        RawPayload = string.Empty;
+        if (string.IsNullOrWhiteSpace(externalId))
+            throw new DomainException(ImportRowDomainErrors.ExternalIdRequired);
+        if (string.IsNullOrWhiteSpace(rawPayload))
+            throw new DomainException(ImportRowDomainErrors.RawPayloadRequired);
+
+        ImportJobId = importJobId;
+        EntityType = entityType;
+        Source = source;
+        ExternalId = externalId;
+        RawPayload = rawPayload;
+        ResolvedAction = resolvedAction;
+        Status = status;
+        ErrorMessage = errorMessage;
+        ProcessedAt = processedAt;
+        CreatedAt = createdAt;
     }
 
     /// <summary>
@@ -40,25 +64,13 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
         string rawPayload,
         TimeProvider timeProvider)
     {
-        if (string.IsNullOrWhiteSpace(externalId))
-            throw new DomainException(ImportRowDomainErrors.ExternalIdRequired);
-        if (string.IsNullOrWhiteSpace(rawPayload))
-            throw new DomainException(ImportRowDomainErrors.RawPayloadRequired);
-
         var now = timeProvider.GetUtcNow();
-        var row = new ImportRow(ImportRowId.New())
-        {
-            ImportJobId = importJobId,
-            EntityType = entityType,
-            Source = source,
-            ExternalId = externalId,
-            RawPayload = rawPayload,
-            ResolvedAction = null,
-            Status = ImportRowStatus.Pending,
-            ErrorMessage = null,
-            ProcessedAt = null,
-            CreatedAt = now,
-        };
+        var row = new ImportRow(
+            ImportRowId.New(),
+            importJobId, entityType, source,
+            externalId, rawPayload, null,
+            ImportRowStatus.Pending, null, null,
+            now);
 
         row.Raise(new ImportRowStaged(row.Id, importJobId, entityType, source, externalId, now));
         return row;
@@ -80,19 +92,12 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
         DateTimeOffset? processedAt,
         DateTimeOffset createdAt)
     {
-        return new ImportRow(id)
-        {
-            ImportJobId = importJobId,
-            EntityType = entityType,
-            Source = source,
-            ExternalId = externalId,
-            RawPayload = rawPayload,
-            ResolvedAction = resolvedAction,
-            Status = status,
-            ErrorMessage = errorMessage,
-            ProcessedAt = processedAt,
-            CreatedAt = createdAt,
-        };
+        return new ImportRow(
+            id,
+            importJobId, entityType, source,
+            externalId, rawPayload, resolvedAction,
+            status, errorMessage, processedAt,
+            createdAt);
     }
 
     /// <summary>
