@@ -108,28 +108,28 @@ public class ImportRowProcessorTests
     }
 
     [Test]
-    public async Task FailAsync_WhenJobIsValidating_MarksRowFailedWithoutRecordingJobOutcome()
+    public async Task FailAsync_WhenJobIsResolving_MarksRowFailedWithoutRecordingJobOutcome()
     {
         var job = ImportJobBuilder.AllOrNothingPending(totalRows: 2);
-        job.MarkValidating();
+        job.MarkResolving();
         job.ClearDomainEvents();
 
-        var row = ImportRowBuilder.Pending(job.Id); // still Pending during validation
+        var row = ImportRowBuilder.Pending(job.Id); // still Pending during resolution pass
 
         _rowRepo.Setup(r => r.GetByIdAsync(row.Id, It.IsAny<CancellationToken>())).ReturnsAsync(row);
         _jobRepo.Setup(r => r.GetByIdAsync(job.Id, It.IsAny<CancellationToken>())).ReturnsAsync(job);
 
         var now = Clock.GetUtcNow();
-        await _sut.FailAsync(row.Id, "[Validation] Name is required.", now, CancellationToken.None);
+        await _sut.FailAsync(row.Id, "[Resolution] Name is required.", now, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(row.Status, Is.EqualTo(ImportRowStatus.Failed));
-            // Job counters must NOT be updated — job should remain in Validating status
+            // Job counters must NOT be updated — job should remain in Resolving status
             Assert.That(job.FailedRows, Is.EqualTo(0));
-            Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Validating));
+            Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Resolving));
         });
-        // Job.Update should not be called for validation failures
+        // Job.Update should not be called for resolution failures
         _jobRepo.Verify(r => r.Update(job), Times.Never);
     }
 }

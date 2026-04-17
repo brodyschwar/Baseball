@@ -9,4 +9,6 @@ public record UploadImportFileCommand(
     EntityType EntityType,
     ImportSource Source,
     Stream CsvStream,
+    ConflictMode ConflictMode = ConflictMode.SkipExisting,
+    FailureMode FailureMode = FailureMode.ContinueOnError,
     bool AllOrNothing = false) : ICommand<ImportJobId>;

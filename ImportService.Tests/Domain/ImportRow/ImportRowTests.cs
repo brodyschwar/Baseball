@@ -35,6 +35,7 @@ public class ImportRowTests
             Assert.That(row.Source, Is.EqualTo(ImportSource.Retrosheet));
             Assert.That(row.ExternalId, Is.EqualTo("NL"));
             Assert.That(row.RawPayload, Is.EqualTo(payload));
+            Assert.That(row.ResolvedAction, Is.Null);
             Assert.That(row.Status, Is.EqualTo(ImportRowStatus.Pending));
             Assert.That(row.ErrorMessage, Is.Null);
             Assert.That(row.ProcessedAt, Is.Null);
@@ -59,6 +60,62 @@ public class ImportRowTests
     {
         Assert.Throws<DomainException>(() =>
             DomainImportRow.Stage(ImportJobId.New(), EntityType.League, ImportSource.Retrosheet, "NL", "", Clock));
+    }
+
+    // --- MarkResolving ---
+
+    [Test]
+    public void MarkResolving_WhenPending_TransitionsToResolving()
+    {
+        var row = ImportRowBuilder.Pending();
+
+        row.MarkResolving();
+
+        Assert.That(row.Status, Is.EqualTo(ImportRowStatus.Resolving));
+    }
+
+    [Test]
+    public void MarkResolving_WhenNotPending_ThrowsDomainException()
+    {
+        var row = ImportRowBuilder.Processing();
+
+        Assert.Throws<DomainException>(() => row.MarkResolving());
+    }
+
+    // --- MarkResolved ---
+
+    [Test]
+    public void MarkResolved_WhenResolving_ReturnsToPendingAndStoresAction()
+    {
+        var row = ImportRowBuilder.Pending();
+        row.MarkResolving();
+        const string action = """{"$type":"SkipAction","EntityType":"League","Reason":"Already exists"}""";
+
+        row.MarkResolved(action);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.Status, Is.EqualTo(ImportRowStatus.Pending));
+            Assert.That(row.ResolvedAction, Is.EqualTo(action));
+        });
+    }
+
+    [Test]
+    public void MarkResolved_WhenNotResolving_ThrowsDomainException()
+    {
+        var row = ImportRowBuilder.Pending();
+        const string action = """{"$type":"SkipAction"}""";
+
+        Assert.Throws<DomainException>(() => row.MarkResolved(action));
+    }
+
+    [Test]
+    public void MarkResolved_WhenActionEmpty_ThrowsDomainException()
+    {
+        var row = ImportRowBuilder.Pending();
+        row.MarkResolving();
+
+        Assert.Throws<DomainException>(() => row.MarkResolved(""));
     }
 
     // --- MarkProcessing ---
@@ -96,6 +153,15 @@ public class ImportRowTests
     public void MarkProcessing_WhenFailed_ThrowsDomainException()
     {
         var row = ImportRowBuilder.Failed();
+
+        Assert.Throws<DomainException>(() => row.MarkProcessing());
+    }
+
+    [Test]
+    public void MarkProcessing_WhenResolving_ThrowsDomainException()
+    {
+        var row = ImportRowBuilder.Pending();
+        row.MarkResolving();
 
         Assert.Throws<DomainException>(() => row.MarkProcessing());
     }
@@ -170,6 +236,7 @@ public class ImportRowTests
             Assert.That(row.Status, Is.EqualTo(ImportRowStatus.Pending));
             Assert.That(row.ErrorMessage, Is.Null);
             Assert.That(row.ProcessedAt, Is.Null);
+            Assert.That(row.ResolvedAction, Is.Null);
         });
 
         Assert.That(row.DomainEvents, Has.Count.EqualTo(1));
@@ -192,6 +259,21 @@ public class ImportRowTests
         row.ClearDomainEvents();
 
         Assert.Throws<DomainException>(() => row.ResetForRetry(Clock));
+    }
+
+    [Test]
+    public void ResetForRetry_ClearsResolvedAction()
+    {
+        var row = ImportRowBuilder.Pending();
+        row.MarkResolving();
+        row.MarkResolved("""{"$type":"CreateAction"}""");
+        row.MarkProcessing();
+        row.MarkFailed("error", ProcessedAt, Clock);
+        row.ClearDomainEvents();
+
+        row.ResetForRetry(Clock);
+
+        Assert.That(row.ResolvedAction, Is.Null);
     }
 
     // --- Value objects ---

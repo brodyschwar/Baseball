@@ -7,4 +7,5 @@ internal static class ImportRowDomainErrors
 
     internal const string ExternalIdRequired = "ExternalId must not be empty.";
     internal const string RawPayloadRequired = "RawPayload must not be empty.";
+    internal const string ResolvedActionRequired = "ResolvedAction must not be empty.";
 }

@@ -9,6 +9,8 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
     public string FileName { get; private set; }
     public EntityType EntityType { get; private set; }
     public ImportSource Source { get; private set; }
+    public ConflictMode ConflictMode { get; private set; }
+    public FailureMode FailureMode { get; private set; }
     public ImportJobStatus Status { get; private set; }
     public bool AllOrNothing { get; private set; }
     public int TotalRows { get; private set; }
@@ -30,6 +32,8 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
         EntityType entityType,
         ImportSource source,
         int totalRows,
+        ConflictMode conflictMode,
+        FailureMode failureMode,
         bool allOrNothing,
         TimeProvider timeProvider)
     {
@@ -44,6 +48,8 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
             FileName = fileName,
             EntityType = entityType,
             Source = source,
+            ConflictMode = conflictMode,
+            FailureMode = failureMode,
             Status = ImportJobStatus.Pending,
             AllOrNothing = allOrNothing,
             TotalRows = totalRows,
@@ -53,7 +59,7 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
             CompletedAt = null,
         };
 
-        job.Raise(new ImportJobCreated(job.Id, fileName, entityType, source, totalRows, allOrNothing, now));
+        job.Raise(new ImportJobCreated(job.Id, fileName, entityType, source, conflictMode, failureMode, totalRows, allOrNothing, now));
         return job;
     }
 
@@ -65,6 +71,8 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
         string fileName,
         EntityType entityType,
         ImportSource source,
+        ConflictMode conflictMode,
+        FailureMode failureMode,
         ImportJobStatus status,
         bool allOrNothing,
         int totalRows,
@@ -78,6 +86,8 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
             FileName = fileName,
             EntityType = entityType,
             Source = source,
+            ConflictMode = conflictMode,
+            FailureMode = failureMode,
             Status = status,
             AllOrNothing = allOrNothing,
             TotalRows = totalRows,
@@ -89,43 +99,43 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>
     }
 
     /// <summary>
-    /// Transitions <c>Pending → Validating</c>. Only valid when <see cref="AllOrNothing"/> is true.
+    /// Transitions <c>Pending → Resolving</c>. Only valid when <see cref="AllOrNothing"/> is true.
     /// </summary>
-    public void MarkValidating()
+    public void MarkResolving()
     {
         if (!AllOrNothing)
-            throw new DomainException(ImportJobDomainErrors.MarkValidatingRequiresAllOrNothing);
+            throw new DomainException(ImportJobDomainErrors.MarkResolvingRequiresAllOrNothing);
         if (Status != ImportJobStatus.Pending)
-            throw new DomainException(ImportJobDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportJobStatus.Validating)));
+            throw new DomainException(ImportJobDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportJobStatus.Resolving)));
 
-        Status = ImportJobStatus.Validating;
+        Status = ImportJobStatus.Resolving;
     }
 
     /// <summary>
-    /// Transitions <c>Validating → ValidationFailed</c>. Terminal — no rows were imported.
+    /// Transitions <c>Resolving → ResolutionFailed</c>. Terminal — no rows were imported.
     /// </summary>
-    public void MarkValidationFailed(TimeProvider timeProvider)
+    public void MarkResolutionFailed(TimeProvider timeProvider)
     {
-        if (Status != ImportJobStatus.Validating)
-            throw new DomainException(ImportJobDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportJobStatus.ValidationFailed)));
+        if (Status != ImportJobStatus.Resolving)
+            throw new DomainException(ImportJobDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportJobStatus.ResolutionFailed)));
 
         var now = timeProvider.GetUtcNow();
-        Status = ImportJobStatus.ValidationFailed;
+        Status = ImportJobStatus.ResolutionFailed;
         CompletedAt = now;
 
-        Raise(new ImportJobValidationFailed(Id, FailedRows, now));
+        Raise(new ImportJobResolutionFailed(Id, FailedRows, now));
     }
 
     /// <summary>
     /// Transitions <c>Pending → Processing</c> (non-all-or-nothing) or
-    /// <c>Validating → Processing</c> (after a clean validation pass). Idempotent if already Processing.
+    /// <c>Resolving → Processing</c> (after a clean resolution pass). Idempotent if already Processing.
     /// </summary>
     public void MarkProcessing()
     {
         if (Status == ImportJobStatus.Processing)
             return;
 
-        if (Status != ImportJobStatus.Pending && Status != ImportJobStatus.Validating)
+        if (Status != ImportJobStatus.Pending && Status != ImportJobStatus.Resolving)
             throw new DomainException(ImportJobDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportJobStatus.Processing)));
 
         Status = ImportJobStatus.Processing;

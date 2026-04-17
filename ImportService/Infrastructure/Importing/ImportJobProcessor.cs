@@ -9,22 +9,22 @@ public class ImportJobProcessor(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IImportJobProcessor
 {
-    public async Task MarkValidatingAsync(ImportJobId jobId, CancellationToken ct)
+    public async Task MarkResolvingAsync(ImportJobId jobId, CancellationToken ct)
     {
         var result = await jobRepository.GetByIdAsync(jobId, ct);
         if (result.IsError) return;
         var job = result.Value;
-        job.MarkValidating();
+        job.MarkResolving();
         jobRepository.Update(job);
         await unitOfWork.CommitAsync(ct);
     }
 
-    public async Task MarkValidationFailedAsync(ImportJobId jobId, CancellationToken ct)
+    public async Task MarkResolutionFailedAsync(ImportJobId jobId, CancellationToken ct)
     {
         var result = await jobRepository.GetByIdAsync(jobId, ct);
         if (result.IsError) return;
         var job = result.Value;
-        job.MarkValidationFailed(timeProvider);
+        job.MarkResolutionFailed(timeProvider);
         jobRepository.Update(job);
         await unitOfWork.CommitAsync(ct);
     }

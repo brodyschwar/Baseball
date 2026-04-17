@@ -42,6 +42,7 @@ public class GetImportJobQueryHandlerTests
         var createdAt = new DateTimeOffset(2025, 4, 1, 10, 0, 0, TimeSpan.Zero);
         var dto = new ImportJobDto(
             jobId.Value, "leagues.csv", "League", "Retrosheet",
+            "SkipExisting", "ContinueOnError",
             "Pending", false, 5, 0, 0, createdAt, null);
 
         _db.Setup(d => d.GetJobByIdAsync(jobId.Value, It.IsAny<CancellationToken>()))
@@ -61,6 +62,7 @@ public class GetImportJobQueryHandlerTests
         var completedAt = new DateTimeOffset(2025, 4, 1, 11, 0, 0, TimeSpan.Zero);
         var dto = new ImportJobDto(
             jobId.Value, "leagues.csv", "League", "Retrosheet",
+            "SkipExisting", "ContinueOnError",
             "Completed", false, 2, 2, 0, createdAt, completedAt);
 
         _db.Setup(d => d.GetJobByIdAsync(jobId.Value, It.IsAny<CancellationToken>()))

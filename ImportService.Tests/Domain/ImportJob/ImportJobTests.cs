@@ -19,13 +19,17 @@ public class ImportJobTests
     public void Create_WhenValid_SetsFieldsAndRaisesEvent()
     {
         var job = global::ImportService.Domain.ImportJob.ImportJob.Create(
-            "leagues.csv", EntityType.League, ImportSource.Retrosheet, totalRows: 5, allOrNothing: false, Clock);
+            "leagues.csv", EntityType.League, ImportSource.Retrosheet,
+            totalRows: 5, ConflictMode.SkipExisting, FailureMode.ContinueOnError,
+            allOrNothing: false, Clock);
 
         Assert.Multiple(() =>
         {
             Assert.That(job.FileName, Is.EqualTo("leagues.csv"));
             Assert.That(job.EntityType, Is.EqualTo(EntityType.League));
             Assert.That(job.Source, Is.EqualTo(ImportSource.Retrosheet));
+            Assert.That(job.ConflictMode, Is.EqualTo(ConflictMode.SkipExisting));
+            Assert.That(job.FailureMode, Is.EqualTo(FailureMode.ContinueOnError));
             Assert.That(job.TotalRows, Is.EqualTo(5));
             Assert.That(job.AllOrNothing, Is.False);
             Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Pending));
@@ -39,6 +43,8 @@ public class ImportJobTests
         var evt = (ImportJobCreated)job.DomainEvents[0];
         Assert.That(evt.ImportJobId, Is.EqualTo(job.Id));
         Assert.That(evt.TotalRows, Is.EqualTo(5));
+        Assert.That(evt.ConflictMode, Is.EqualTo(ConflictMode.SkipExisting));
+        Assert.That(evt.FailureMode, Is.EqualTo(FailureMode.ContinueOnError));
     }
 
     [Test]
@@ -46,7 +52,8 @@ public class ImportJobTests
     {
         Assert.Throws<DomainException>(() =>
             global::ImportService.Domain.ImportJob.ImportJob.Create(
-                "", EntityType.League, ImportSource.Retrosheet, 1, false, Clock));
+                "", EntityType.League, ImportSource.Retrosheet, 1,
+                ConflictMode.SkipExisting, FailureMode.ContinueOnError, false, Clock));
     }
 
     [Test]
@@ -54,7 +61,8 @@ public class ImportJobTests
     {
         Assert.Throws<DomainException>(() =>
             global::ImportService.Domain.ImportJob.ImportJob.Create(
-                "leagues.csv", EntityType.League, ImportSource.Retrosheet, 0, false, Clock));
+                "leagues.csv", EntityType.League, ImportSource.Retrosheet, 0,
+                ConflictMode.SkipExisting, FailureMode.ContinueOnError, false, Clock));
     }
 
     [Test]
@@ -62,66 +70,67 @@ public class ImportJobTests
     {
         Assert.Throws<DomainException>(() =>
             global::ImportService.Domain.ImportJob.ImportJob.Create(
-                "leagues.csv", EntityType.League, ImportSource.Retrosheet, -1, false, Clock));
+                "leagues.csv", EntityType.League, ImportSource.Retrosheet, -1,
+                ConflictMode.SkipExisting, FailureMode.ContinueOnError, false, Clock));
     }
 
-    // --- MarkValidating ---
+    // --- MarkResolving ---
 
     [Test]
-    public void MarkValidating_WhenAllOrNothingAndPending_TransitionsToValidating()
+    public void MarkResolving_WhenAllOrNothingAndPending_TransitionsToResolving()
     {
         var job = ImportJobBuilder.AllOrNothingPending();
 
-        job.MarkValidating();
+        job.MarkResolving();
 
-        Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Validating));
+        Assert.That(job.Status, Is.EqualTo(ImportJobStatus.Resolving));
     }
 
     [Test]
-    public void MarkValidating_WhenNotAllOrNothing_ThrowsDomainException()
+    public void MarkResolving_WhenNotAllOrNothing_ThrowsDomainException()
     {
         var job = ImportJobBuilder.Pending(allOrNothing: false);
 
-        Assert.Throws<DomainException>(() => job.MarkValidating());
+        Assert.Throws<DomainException>(() => job.MarkResolving());
     }
 
     [Test]
-    public void MarkValidating_WhenAlreadyProcessing_ThrowsDomainException()
+    public void MarkResolving_WhenAlreadyProcessing_ThrowsDomainException()
     {
         var job = ImportJobBuilder.AllOrNothingPending();
-        job.MarkValidating();
+        job.MarkResolving();
         job.MarkProcessing();
 
-        Assert.Throws<DomainException>(() => job.MarkValidating());
+        Assert.Throws<DomainException>(() => job.MarkResolving());
     }
 
-    // --- MarkValidationFailed ---
+    // --- MarkResolutionFailed ---
 
     [Test]
-    public void MarkValidationFailed_WhenValidating_TransitionsAndRaisesEvent()
+    public void MarkResolutionFailed_WhenResolving_TransitionsAndRaisesEvent()
     {
         var job = ImportJobBuilder.AllOrNothingPending();
-        job.MarkValidating();
+        job.MarkResolving();
         job.ClearDomainEvents();
 
-        job.MarkValidationFailed(Clock);
+        job.MarkResolutionFailed(Clock);
 
         Assert.Multiple(() =>
         {
-            Assert.That(job.Status, Is.EqualTo(ImportJobStatus.ValidationFailed));
+            Assert.That(job.Status, Is.EqualTo(ImportJobStatus.ResolutionFailed));
             Assert.That(job.CompletedAt, Is.Not.Null);
         });
 
         Assert.That(job.DomainEvents, Has.Count.EqualTo(1));
-        Assert.That(job.DomainEvents[0], Is.InstanceOf<ImportJobValidationFailed>());
+        Assert.That(job.DomainEvents[0], Is.InstanceOf<ImportJobResolutionFailed>());
     }
 
     [Test]
-    public void MarkValidationFailed_WhenNotValidating_ThrowsDomainException()
+    public void MarkResolutionFailed_WhenNotResolving_ThrowsDomainException()
     {
         var job = ImportJobBuilder.Pending();
 
-        Assert.Throws<DomainException>(() => job.MarkValidationFailed(Clock));
+        Assert.Throws<DomainException>(() => job.MarkResolutionFailed(Clock));
     }
 
     // --- MarkProcessing ---
@@ -137,10 +146,10 @@ public class ImportJobTests
     }
 
     [Test]
-    public void MarkProcessing_WhenValidating_TransitionsToProcessing()
+    public void MarkProcessing_WhenResolving_TransitionsToProcessing()
     {
         var job = ImportJobBuilder.AllOrNothingPending();
-        job.MarkValidating();
+        job.MarkResolving();
 
         job.MarkProcessing();
 

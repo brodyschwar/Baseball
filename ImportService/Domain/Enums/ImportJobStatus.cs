@@ -3,8 +3,8 @@ namespace ImportService.Domain.Enums;
 public enum ImportJobStatus
 {
     Pending,
-    Validating,
-    ValidationFailed,
+    Resolving,
+    ResolutionFailed,
     Processing,
     Completed,
     Failed,

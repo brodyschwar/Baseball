@@ -5,6 +5,8 @@ public record ImportJobDto(
     string FileName,
     string EntityType,
     string Source,
+    string ConflictMode,
+    string FailureMode,
     string Status,
     bool AllOrNothing,
     int TotalRows,

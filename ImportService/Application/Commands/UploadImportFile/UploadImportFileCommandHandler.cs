@@ -46,6 +46,8 @@ public class UploadImportFileCommandHandler(
             command.EntityType,
             command.Source,
             totalRows: dtos.Count,
+            command.ConflictMode,
+            command.FailureMode,
             command.AllOrNothing,
             timeProvider);
 

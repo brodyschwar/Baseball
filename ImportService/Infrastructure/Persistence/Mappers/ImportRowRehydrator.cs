@@ -21,14 +21,15 @@ public sealed class ImportRowRehydrator : IRehydrator<ImportRowPersistenceModel,
             return Error.Failure("Rehydration.InvalidStatus", $"Unknown ImportRowStatus: '{model.Status}'.");
 
         return DomainImportRow.Rehydrate(
-            id:           ImportRowId.From(model.Id),
-            importJobId:  ImportJobId.From(model.ImportJobId),
-            entityType:   entityType,
-            source:       source,
-            externalId:   model.ExternalId,
-            rawPayload:   model.RawPayload,
-            status:       status,
-            errorMessage: model.ErrorMessage,
-            processedAt:  model.ProcessedAt);
+            id:             ImportRowId.From(model.Id),
+            importJobId:    ImportJobId.From(model.ImportJobId),
+            entityType:     entityType,
+            source:         source,
+            externalId:     model.ExternalId,
+            rawPayload:     model.RawPayload,
+            resolvedAction: model.ResolvedAction,
+            status:         status,
+            errorMessage:   model.ErrorMessage,
+            processedAt:    model.ProcessedAt);
     }
 }

@@ -8,6 +8,13 @@ public class ImportRowPersistenceModel
     public string Source { get; set; } = string.Empty;
     public string ExternalId { get; set; } = string.Empty;
     public string RawPayload { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Serialized <c>ResolvedAction</c> JSON. Null in normal mode; set after the AllOrNothing
+    /// resolve pass so the load phase executes the pre-computed action.
+    /// </summary>
+    public string? ResolvedAction { get; set; }
+
     public string Status { get; set; } = string.Empty;
     public string? ErrorMessage { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }

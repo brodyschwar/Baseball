@@ -1,6 +1,8 @@
 using ImportService.Application.Abstractions.Contexts;
 using ImportService.Application.Abstractions.Importing;
+using ImportService.Application.Abstractions.Pipeline;
 using ImportService.Application.Abstractions.Repositories;
+using ImportService.Domain.Enums;
 using ImportService.Domain.ImportRow;
 using ImportService.Domain.ValueObjects;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,12 +13,13 @@ using Microsoft.Extensions.Options;
 namespace ImportService.Infrastructure.BackgroundServices;
 
 /// <summary>
-/// Background service that drives the import pipeline on a fixed interval.
+/// Background service that drives the CSV import pipeline on a fixed interval.
 ///
 /// Each poll cycle:
-/// 1. Detects any all-or-nothing jobs in Pending status and runs their validation phase.
+/// 1. Detects any AllOrNothing jobs in Pending status and runs a full Resolve pass.
+///    If any row resolves to <see cref="FailAction"/>, the job is aborted before writes.
 /// 2. Fetches the next batch of Pending rows (priority-ordered, only from Processing jobs)
-///    and dispatches each row to its registered <see cref="IEntityImporterDispatcher"/>.
+///    and processes each through Resolve → Load via <see cref="IImportPipelineDispatcher"/>.
 ///
 /// A new DI scope is created per cycle so scoped services (EF DbContext) are disposed cleanly.
 /// </summary>
@@ -62,56 +65,82 @@ public sealed class ImportPollingWorker(
         var sp = scope.ServiceProvider;
 
         var queryContext      = sp.GetRequiredService<IImportDbQueryContext>();
+        var jobRepository     = sp.GetRequiredService<IImportJobRepository>();
         var jobProcessor      = sp.GetRequiredService<IImportJobProcessor>();
         var rowRepository     = sp.GetRequiredService<IImportRowRepository>();
         var rowProcessor      = sp.GetRequiredService<IImportRowProcessor>();
-        var importDispatcher  = sp.GetRequiredService<IEntityImporterDispatcher>();
+        var pipelineDispatcher = sp.GetRequiredService<IImportPipelineDispatcher>();
         var timeProvider      = sp.GetRequiredService<TimeProvider>();
 
-        // Phase 1 — All-or-nothing validation pass
+        // Phase 1 — AllOrNothing resolution pass
         var pendingAoNJobIds = await queryContext.GetPendingAllOrNothingJobIdsAsync(ct);
-
         foreach (var rawId in pendingAoNJobIds)
         {
             var jobId = ImportJobId.From(rawId);
-            await RunValidationPhaseAsync(
-                jobId, jobProcessor, rowRepository, rowProcessor, importDispatcher, timeProvider, ct);
+            await RunResolutionPhaseAsync(
+                jobId, jobRepository, jobProcessor, rowRepository, rowProcessor,
+                pipelineDispatcher, timeProvider, ct);
         }
 
         // Phase 2 — Normal row processing
         var batch = await rowRepository.GetPendingBatchAsync(options.Value.BatchSize, ct);
         foreach (var row in batch)
-            await ProcessRowAsync(row, rowProcessor, importDispatcher, timeProvider, ct);
+            await ProcessRowAsync(row, jobRepository, rowProcessor, pipelineDispatcher, timeProvider, ct);
     }
 
-    private async Task RunValidationPhaseAsync(
+    /// <summary>
+    /// Full Resolve pass for an AllOrNothing job. Serialises each row's <see cref="ResolvedAction"/>
+    /// then either aborts (any FailAction) or transitions the job to Processing.
+    /// </summary>
+    private async Task RunResolutionPhaseAsync(
         ImportJobId jobId,
+        IImportJobRepository jobRepository,
         IImportJobProcessor jobProcessor,
         IImportRowRepository rowRepository,
         IImportRowProcessor rowProcessor,
-        IEntityImporterDispatcher importDispatcher,
+        IImportPipelineDispatcher pipelineDispatcher,
         TimeProvider timeProvider,
         CancellationToken ct)
     {
-        await jobProcessor.MarkValidatingAsync(jobId, ct);
+        var jobResult = await jobRepository.GetByIdAsync(jobId, ct);
+        if (jobResult.IsError)
+        {
+            logger.LogWarning("AllOrNothing job {JobId} not found during resolution phase", jobId.Value);
+            return;
+        }
+
+        var job = jobResult.Value;
+        await jobProcessor.MarkResolvingAsync(jobId, ct);
 
         var rows = await rowRepository.GetAllPendingForJobAsync(jobId, ct);
-        var failures = new List<(ImportRow Row, string Error)>();
+        var failures = new List<(ImportRow Row, string Reason)>();
 
         foreach (var row in rows)
         {
-            var result = await importDispatcher.DispatchValidateAsync(row, ct);
-            if (!result.IsSuccess)
-                failures.Add((row, result.ErrorMessage ?? "Validation failed."));
+            row.MarkResolving();
+            try
+            {
+                var action = await pipelineDispatcher.ResolveAsync(row, job.ConflictMode, ct);
+                var serialized = System.Text.Json.JsonSerializer.Serialize(action, action.GetType());
+                row.MarkResolved(serialized);
+
+                if (action is FailAction fail)
+                    failures.Add((row, fail.Reason));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Unexpected error resolving row {RowId}", row.Id.Value);
+                failures.Add((row, $"Unexpected error during resolution: {ex.Message}"));
+            }
         }
 
+        var now = timeProvider.GetUtcNow();
         if (failures.Count > 0)
         {
-            var now = timeProvider.GetUtcNow();
-            foreach (var (row, error) in failures)
-                await rowProcessor.FailAsync(row.Id, $"[Validation] {error}", now, ct);
+            foreach (var (row, reason) in failures)
+                await rowProcessor.FailAsync(row.Id, $"[Resolution] {reason}", now, ct);
 
-            await jobProcessor.MarkValidationFailedAsync(jobId, ct);
+            await jobProcessor.MarkResolutionFailedAsync(jobId, ct);
         }
         else
         {
@@ -119,31 +148,72 @@ public sealed class ImportPollingWorker(
         }
     }
 
+    /// <summary>
+    /// Resolve → Load for a single row. If a pre-resolved action is stored on the row
+    /// (AllOrNothing post-resolution), it is used directly without re-calling ResolveAsync.
+    /// </summary>
     private async Task ProcessRowAsync(
         ImportRow row,
+        IImportJobRepository jobRepository,
         IImportRowProcessor rowProcessor,
-        IEntityImporterDispatcher importDispatcher,
+        IImportPipelineDispatcher pipelineDispatcher,
         TimeProvider timeProvider,
         CancellationToken ct)
     {
         await rowProcessor.ClaimAsync(row.Id, ct);
 
-        ImportResult result;
+        var now = timeProvider.GetUtcNow();
         try
         {
-            result = await importDispatcher.DispatchImportAsync(row, ct);
+            ResolvedAction action;
+
+            if (row.ResolvedAction is not null)
+            {
+                // AllOrNothing post-resolution: action was pre-computed and serialised.
+                // TODO: deserialise polymorphically from row.ResolvedAction JSON.
+                // For now fall through to re-resolve (safe but sub-optimal).
+                action = await ResolveRowAsync(row, jobRepository, pipelineDispatcher, ct);
+            }
+            else
+            {
+                action = await ResolveRowAsync(row, jobRepository, pipelineDispatcher, ct);
+            }
+
+            switch (action)
+            {
+                case SkipAction:
+                    await rowProcessor.CompleteAsync(row.Id, now, ct);
+                    break;
+
+                case FailAction fail:
+                    await rowProcessor.FailAsync(row.Id, fail.Reason, now, ct);
+                    break;
+
+                default:
+                    var result = await pipelineDispatcher.LoadAsync(action, ct);
+                    if (result.IsSuccess)
+                        await rowProcessor.CompleteAsync(row.Id, now, ct);
+                    else
+                        await rowProcessor.FailAsync(row.Id, result.ErrorMessage!, now, ct);
+                    break;
+            }
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unhandled exception importing row {RowId} (entityType={EntityType})",
+            logger.LogError(ex, "Unhandled exception processing row {RowId} (entityType={EntityType})",
                 row.Id.Value, row.EntityType);
-            result = ImportResult.Failure($"Unexpected error: {ex.Message}");
+            await rowProcessor.FailAsync(row.Id, $"Unexpected error: {ex.Message}", now, ct);
         }
+    }
 
-        var now = timeProvider.GetUtcNow();
-        if (result.IsSuccess)
-            await rowProcessor.CompleteAsync(row.Id, now, ct);
-        else
-            await rowProcessor.FailAsync(row.Id, result.ErrorMessage!, now, ct);
+    private async Task<ResolvedAction> ResolveRowAsync(
+        ImportRow row,
+        IImportJobRepository jobRepository,
+        IImportPipelineDispatcher pipelineDispatcher,
+        CancellationToken ct)
+    {
+        var jobResult = await jobRepository.GetByIdAsync(row.ImportJobId, ct);
+        var conflictMode = jobResult.IsError ? ConflictMode.SkipExisting : jobResult.Value.ConflictMode;
+        return await pipelineDispatcher.ResolveAsync(row, conflictMode, ct);
     }
 }

@@ -43,6 +43,8 @@ public static class ImportJobEndpoints
         IFormFile file,
         string entityType,
         string source,
+        string? conflictMode,
+        string? failureMode,
         bool allOrNothing,
         ICommandDispatcher dispatcher,
         CancellationToken ct)
@@ -57,9 +59,18 @@ public static class ImportJobEndpoints
         if (!Enum.TryParse<ImportSource>(source, ignoreCase: true, out var parsedSource))
             return Results.BadRequest(new { error = $"Unknown source: '{source}'." });
 
+        var parsedConflictMode = ConflictMode.SkipExisting;
+        if (conflictMode is not null && !Enum.TryParse<ConflictMode>(conflictMode, ignoreCase: true, out parsedConflictMode))
+            return Results.BadRequest(new { error = $"Unknown conflictMode: '{conflictMode}'." });
+
+        var parsedFailureMode = FailureMode.ContinueOnError;
+        if (failureMode is not null && !Enum.TryParse<FailureMode>(failureMode, ignoreCase: true, out parsedFailureMode))
+            return Results.BadRequest(new { error = $"Unknown failureMode: '{failureMode}'." });
+
         await using var stream = file.OpenReadStream();
         var command = new UploadImportFileCommand(
-            file.FileName, parsedEntityType, parsedSource, stream, allOrNothing);
+            file.FileName, parsedEntityType, parsedSource, stream,
+            parsedConflictMode, parsedFailureMode, allOrNothing);
 
         var result = await dispatcher.DispatchAsync(command, ct);
         return result.ToHttpResult(jobId => Results.Ok(new { importJobId = jobId.Value }));

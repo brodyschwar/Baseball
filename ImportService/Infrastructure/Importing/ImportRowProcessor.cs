@@ -76,9 +76,9 @@ public class ImportRowProcessor(
         row.MarkFailed(errorMessage, processedAt, timeProvider);
         rowRepository.Update(row);
 
-        // Only record the row outcome during the execution phase. During validation, the job is
-        // in Validating status — RecordRowOutcome would auto-transition it to Failed, which would
-        // conflict with the subsequent MarkValidationFailed call.
+        // Only record the row outcome during the execution phase. During the resolution pass,
+        // the job is in Resolving status — RecordRowOutcome would auto-transition it to Failed,
+        // which would conflict with the subsequent MarkResolutionFailed call.
         if (job.Status == ImportJobStatus.Processing)
         {
             job.RecordRowOutcome(succeeded: false, timeProvider);

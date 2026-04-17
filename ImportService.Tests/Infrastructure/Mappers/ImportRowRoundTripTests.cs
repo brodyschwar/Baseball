@@ -41,6 +41,7 @@ public class ImportRowRoundTripTests
             Assert.That(rehydrated.Source, Is.EqualTo(original.Source));
             Assert.That(rehydrated.ExternalId, Is.EqualTo(original.ExternalId));
             Assert.That(rehydrated.RawPayload, Is.EqualTo(original.RawPayload));
+            Assert.That(rehydrated.ResolvedAction, Is.Null);
             Assert.That(rehydrated.Status, Is.EqualTo(original.Status));
             Assert.That(rehydrated.ErrorMessage, Is.Null);
             Assert.That(rehydrated.ProcessedAt, Is.Null);

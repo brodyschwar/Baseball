@@ -6,6 +6,7 @@ public record ImportRowDto(
     string EntityType,
     string Source,
     string ExternalId,
+    string? ResolvedAction,
     string Status,
     string? ErrorMessage,
     DateTimeOffset? ProcessedAt);

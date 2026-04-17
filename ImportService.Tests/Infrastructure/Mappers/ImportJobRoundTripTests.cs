@@ -21,7 +21,8 @@ public class ImportJobRoundTripTests
     {
         var original = ImportJob.Create(
             "leagues.csv", EntityType.League, ImportSource.Retrosheet,
-            totalRows: 5, allOrNothing: false, Clock);
+            totalRows: 5, ConflictMode.SkipExisting, FailureMode.ContinueOnError,
+            allOrNothing: false, Clock);
 
         var model = new ImportJobPersistenceModel { Id = original.Id.Value };
         _mapper.Map(original, model);
@@ -37,6 +38,8 @@ public class ImportJobRoundTripTests
             Assert.That(rehydrated.FileName, Is.EqualTo(original.FileName));
             Assert.That(rehydrated.EntityType, Is.EqualTo(original.EntityType));
             Assert.That(rehydrated.Source, Is.EqualTo(original.Source));
+            Assert.That(rehydrated.ConflictMode, Is.EqualTo(original.ConflictMode));
+            Assert.That(rehydrated.FailureMode, Is.EqualTo(original.FailureMode));
             Assert.That(rehydrated.Status, Is.EqualTo(original.Status));
             Assert.That(rehydrated.AllOrNothing, Is.EqualTo(original.AllOrNothing));
             Assert.That(rehydrated.TotalRows, Is.EqualTo(original.TotalRows));
@@ -51,8 +54,9 @@ public class ImportJobRoundTripTests
     {
         var original = ImportJob.Create(
             "stadiums.csv", EntityType.Stadium, ImportSource.MlbStatsApi,
-            totalRows: 1, allOrNothing: true, Clock);
-        original.MarkValidating();
+            totalRows: 1, ConflictMode.Blind, FailureMode.StopOnFirstFailure,
+            allOrNothing: true, Clock);
+        original.MarkResolving();
         original.MarkProcessing();
         original.RecordRowOutcome(succeeded: true, Clock);
 
@@ -92,7 +96,8 @@ public class ImportJobRoundTripTests
     {
         var job = ImportJob.Create(
             "leagues.csv", EntityType.League, ImportSource.Retrosheet,
-            totalRows: 3, allOrNothing: true, Clock);
+            totalRows: 3, ConflictMode.SkipExisting, FailureMode.ContinueOnError,
+            allOrNothing: true, Clock);
 
         var model = new ImportJobPersistenceModel { Id = job.Id.Value };
         _mapper.Map(job, model);

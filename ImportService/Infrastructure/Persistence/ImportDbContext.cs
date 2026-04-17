@@ -19,6 +19,8 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
             j.FileName,
             j.EntityType,
             j.Source,
+            j.ConflictMode,
+            j.FailureMode,
             j.Status,
             j.AllOrNothing,
             j.TotalRows,
@@ -34,6 +36,7 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
             r.EntityType,
             r.Source,
             r.ExternalId,
+            r.ResolvedAction,
             r.Status,
             r.ErrorMessage,
             r.ProcessedAt));
@@ -42,7 +45,8 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
         ImportJobs.AsNoTracking()
             .Where(j => j.Id == id)
             .Select(j => new ImportJobDto(
-                j.Id, j.FileName, j.EntityType, j.Source, j.Status,
+                j.Id, j.FileName, j.EntityType, j.Source,
+                j.ConflictMode, j.FailureMode, j.Status,
                 j.AllOrNothing, j.TotalRows, j.SucceededRows, j.FailedRows,
                 j.CreatedAt, j.CompletedAt))
             .FirstOrDefaultAsync(ct);

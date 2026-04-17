@@ -13,6 +13,8 @@ public sealed class ImportJobMapper : IMapper<DomainImportJob, ImportJobPersiste
         model.FileName      = aggregate.FileName;
         model.EntityType    = aggregate.EntityType.ToString();
         model.Source        = aggregate.Source.ToString();
+        model.ConflictMode  = aggregate.ConflictMode.ToString();
+        model.FailureMode   = aggregate.FailureMode.ToString();
         model.Status        = aggregate.Status.ToString();
         model.AllOrNothing  = aggregate.AllOrNothing;
         model.TotalRows     = aggregate.TotalRows;

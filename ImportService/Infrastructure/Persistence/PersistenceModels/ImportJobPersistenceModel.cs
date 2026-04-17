@@ -6,6 +6,8 @@ public class ImportJobPersistenceModel
     public string FileName { get; set; } = string.Empty;
     public string EntityType { get; set; } = string.Empty;
     public string Source { get; set; } = string.Empty;
+    public string ConflictMode { get; set; } = string.Empty;
+    public string FailureMode { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public bool AllOrNothing { get; set; }
     public int TotalRows { get; set; }

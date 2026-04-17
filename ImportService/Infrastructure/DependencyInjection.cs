@@ -2,7 +2,6 @@ using ImportService.Application.Abstractions.Contexts;
 using ImportService.Application.Abstractions.Importing;
 using ImportService.Application.Abstractions.Parsing;
 using ImportService.Application.Abstractions.Repositories;
-using ImportService.Application.RowDtos;
 using ImportService.Domain.ImportJob;
 using ImportService.Domain.ImportRow;
 using ImportService.Domain.ValueObjects;
@@ -10,7 +9,6 @@ using ImportService.Infrastructure.Abstractions;
 using ImportService.Infrastructure.Abstractions.Mapping;
 using ImportService.Infrastructure.BackgroundServices;
 using ImportService.Infrastructure.Importing;
-using ImportService.Infrastructure.Importing.League;
 using ImportService.Infrastructure.Parsing;
 using ImportService.Infrastructure.Parsing.Retrosheet;
 using ImportService.Infrastructure.Persistence;
@@ -72,19 +70,6 @@ public static class DependencyInjection
         services.AddSingleton<ICsvParserFactory, CsvParserFactory>();
 
         // ── Importing ──────────────────────────────────────────────────────────
-        // Importers are registered as IEntityImporter (the non-generic marker interface).
-        // EntityImporterDispatcher resolves them by EntityType.
-        services.AddSingleton<LeagueImporter>();
-        services.AddSingleton<IEntityImporter>(sp => sp.GetRequiredService<LeagueImporter>());
-
-        services.AddSingleton<ConferenceImporter>();
-        services.AddSingleton<IEntityImporter>(sp => sp.GetRequiredService<ConferenceImporter>());
-
-        services.AddSingleton<DivisionImporter>();
-        services.AddSingleton<IEntityImporter>(sp => sp.GetRequiredService<DivisionImporter>());
-
-        services.AddSingleton<IEntityImporterDispatcher, EntityImporterDispatcher>();
-
         services.AddScoped<IImportRowProcessor, ImportRowProcessor>();
         services.AddScoped<IImportJobProcessor, ImportJobProcessor>();
 

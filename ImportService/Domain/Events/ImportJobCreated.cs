@@ -9,6 +9,8 @@ public record ImportJobCreated(
     string FileName,
     EntityType EntityType,
     ImportSource Source,
+    ConflictMode ConflictMode,
+    FailureMode FailureMode,
     int TotalRows,
     bool AllOrNothing,
     DateTimeOffset OccurredAt) : IDomainEvent;

@@ -11,6 +11,13 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
     public ImportSource Source { get; private set; }
     public string ExternalId { get; private set; }
     public string RawPayload { get; private set; }
+
+    /// <summary>
+    /// Serialized <c>ResolvedAction</c> JSON. Set by <see cref="MarkResolved"/> during the
+    /// AllOrNothing resolve pass. <c>null</c> in normal (non-AllOrNothing) mode.
+    /// </summary>
+    public string? ResolvedAction { get; private set; }
+
     public ImportRowStatus Status { get; private set; }
     public string? ErrorMessage { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
@@ -45,6 +52,7 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
             Source = source,
             ExternalId = externalId,
             RawPayload = rawPayload,
+            ResolvedAction = null,
             Status = ImportRowStatus.Pending,
             ErrorMessage = null,
             ProcessedAt = null,
@@ -64,6 +72,7 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
         ImportSource source,
         string externalId,
         string rawPayload,
+        string? resolvedAction,
         ImportRowStatus status,
         string? errorMessage,
         DateTimeOffset? processedAt)
@@ -75,10 +84,37 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
             Source = source,
             ExternalId = externalId,
             RawPayload = rawPayload,
+            ResolvedAction = resolvedAction,
             Status = status,
             ErrorMessage = errorMessage,
             ProcessedAt = processedAt,
         };
+    }
+
+    /// <summary>
+    /// Transitions <c>Pending → Resolving</c>. AllOrNothing mode only.
+    /// </summary>
+    public void MarkResolving()
+    {
+        if (Status != ImportRowStatus.Pending)
+            throw new DomainException(ImportRowDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportRowStatus.Resolving)));
+
+        Status = ImportRowStatus.Resolving;
+    }
+
+    /// <summary>
+    /// Transitions <c>Resolving → Pending</c> and stores the serialized resolved action.
+    /// Re-queues the row for the load phase.
+    /// </summary>
+    public void MarkResolved(string serializedAction)
+    {
+        if (Status != ImportRowStatus.Resolving)
+            throw new DomainException(ImportRowDomainErrors.InvalidStatusTransition(Status.ToString(), nameof(ImportRowStatus.Pending)));
+        if (string.IsNullOrWhiteSpace(serializedAction))
+            throw new DomainException(ImportRowDomainErrors.ResolvedActionRequired);
+
+        Status = ImportRowStatus.Pending;
+        ResolvedAction = serializedAction;
     }
 
     /// <summary>
@@ -136,6 +172,7 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
         Status = ImportRowStatus.Pending;
         ErrorMessage = null;
         ProcessedAt = null;
+        ResolvedAction = null;
 
         Raise(new ImportRowRetried(Id, ImportJobId, timeProvider.GetUtcNow()));
     }
