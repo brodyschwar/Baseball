@@ -39,11 +39,11 @@ public static class ImportJobEndpoints
 
     private static async Task<IResult> UploadAsync(
         IFormFile file,
-        string entityType,
-        string source,
-        string? conflictMode,
-        string? failureMode,
-        bool allOrNothing,
+        [Microsoft.AspNetCore.Mvc.FromForm] string entityType,
+        [Microsoft.AspNetCore.Mvc.FromForm] string source,
+        [Microsoft.AspNetCore.Mvc.FromForm] string? conflictMode,
+        [Microsoft.AspNetCore.Mvc.FromForm] string? failureMode,
+        [Microsoft.AspNetCore.Mvc.FromForm] bool allOrNothing,
         ICommandDispatcher dispatcher,
         CancellationToken ct)
     {
