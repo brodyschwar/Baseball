@@ -10,14 +10,11 @@ public static class ImportPriority
 {
     private static readonly Dictionary<EntityType, int> Priorities = new()
     {
-        [EntityType.League]        = 1,
-        [EntityType.Conference]    = 2,
-        [EntityType.Division]      = 3,
-        [EntityType.Team]          = 4,
-        [EntityType.Stadium]       = 4,
-        [EntityType.Season]        = 5,
-        [EntityType.TeamSeason]    = 6,
-        [EntityType.ScheduledGame] = 7,
+        [EntityType.Team]          = 1,
+        [EntityType.Stadium]       = 1,
+        [EntityType.Season]        = 2,
+        [EntityType.TeamSeason]    = 3,
+        [EntityType.ScheduledGame] = 4,
     };
 
     public static int For(EntityType entityType) => Priorities[entityType];

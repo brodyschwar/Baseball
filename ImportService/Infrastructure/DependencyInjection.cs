@@ -13,18 +13,14 @@ using ImportService.Infrastructure.Abstractions.Mapping;
 using ImportService.Infrastructure.BackgroundServices;
 using ImportService.Infrastructure.Importing;
 using ImportService.Infrastructure.Parsing;
-using ImportService.Infrastructure.Parsing.Retrosheet;
 using ImportService.Infrastructure.Persistence;
 using ImportService.Infrastructure.Persistence.Mappers;
 using ImportService.Infrastructure.Persistence.PersistenceModels;
 using ImportService.Infrastructure.Pipeline;
-using ImportService.Infrastructure.Pipeline.League;
 using ImportService.Infrastructure.Repositories;
 using ImportService.Infrastructure.Scripts;
 using ImportService.Infrastructure.Scripts.Definitions.SlowCounterScript;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace ImportService.Infrastructure;
 
@@ -70,15 +66,6 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         // ── Parsing ────────────────────────────────────────────────────────────
-        services.AddSingleton<RetrosheetLeagueParser>();
-        services.AddSingleton<ICsvParser<object>>(sp => sp.GetRequiredService<RetrosheetLeagueParser>());
-
-        services.AddSingleton<RetrosheetConferenceParser>();
-        services.AddSingleton<ICsvParser<object>>(sp => sp.GetRequiredService<RetrosheetConferenceParser>());
-
-        services.AddSingleton<RetrosheetDivisionParser>();
-        services.AddSingleton<ICsvParser<object>>(sp => sp.GetRequiredService<RetrosheetDivisionParser>());
-
         services.AddSingleton<ICsvParserFactory, CsvParserFactory>();
 
         // ── Importing ──────────────────────────────────────────────────────────
@@ -88,27 +75,6 @@ public static class DependencyInjection
         // ── ETL Pipeline ───────────────────────────────────────────────────────
         // Each pipeline is registered as both its concrete type and IPipelineDispatchEntry
         // so ImportPipelineDispatcher can resolve all entries via IEnumerable<IPipelineDispatchEntry>.
-        services.AddSingleton<LeagueImportPipeline>();
-        services.AddSingleton<IImportPipeline<Application.RowDtos.LeagueRowDto>>(
-            sp => sp.GetRequiredService<LeagueImportPipeline>());
-        services.AddSingleton<IPipelineDispatchEntry>(
-            sp => new PipelineDispatchEntry<Application.RowDtos.LeagueRowDto>(
-                sp.GetRequiredService<LeagueImportPipeline>()));
-
-        services.AddSingleton<ConferenceImportPipeline>();
-        services.AddSingleton<IImportPipeline<Application.RowDtos.ConferenceRowDto>>(
-            sp => sp.GetRequiredService<ConferenceImportPipeline>());
-        services.AddSingleton<IPipelineDispatchEntry>(
-            sp => new PipelineDispatchEntry<Application.RowDtos.ConferenceRowDto>(
-                sp.GetRequiredService<ConferenceImportPipeline>()));
-
-        services.AddSingleton<DivisionImportPipeline>();
-        services.AddSingleton<IImportPipeline<Application.RowDtos.DivisionRowDto>>(
-            sp => sp.GetRequiredService<DivisionImportPipeline>());
-        services.AddSingleton<IPipelineDispatchEntry>(
-            sp => new PipelineDispatchEntry<Application.RowDtos.DivisionRowDto>(
-                sp.GetRequiredService<DivisionImportPipeline>()));
-
         services.AddSingleton<IImportPipelineDispatcher>(sp =>
             new ImportPipelineDispatcher(sp.GetServices<IPipelineDispatchEntry>()));
 
