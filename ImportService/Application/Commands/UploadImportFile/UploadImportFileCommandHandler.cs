@@ -35,7 +35,9 @@ public class UploadImportFileCommandHandler(
         }
         catch (CsvHelperException ex)
         {
-            return Error.Validation("Import.ParseError", ex.Message);
+            var row = ex.Context?.Parser?.Row;
+            var detail = row is not null ? $"Row {row}: {ex.Message}" : ex.Message;
+            return Error.Validation("Import.ParseError", detail);
         }
 
         if (dtos.Count == 0)

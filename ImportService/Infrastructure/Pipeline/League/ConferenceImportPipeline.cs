@@ -1,6 +1,7 @@
 using ImportService.Application.Abstractions.Pipeline;
 using ImportService.Application.RowDtos;
 using ImportService.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace ImportService.Infrastructure.Pipeline.League;
 
@@ -8,12 +9,20 @@ namespace ImportService.Infrastructure.Pipeline.League;
 /// ETL pipeline for <see cref="EntityType.Conference"/> rows.
 /// TODO: inject LeagueService gRPC client when LeagueService is built.
 /// </summary>
-public sealed class ConferenceImportPipeline : IImportPipeline<ConferenceRowDto>
+public sealed class ConferenceImportPipeline(ILogger<ConferenceImportPipeline> logger) : IImportPipeline<ConferenceRowDto>
 {
     public EntityType EntityType => EntityType.Conference;
 
     public Task<ResolvedAction> ResolveAsync(ConferenceRowDto row, ConflictMode mode, CancellationToken ct)
     {
+        if (mode == ConflictMode.UpdateExisting)
+        {
+            logger.LogWarning(
+                "ConflictMode.UpdateExisting requested for {EntityType} but no update RPC exists; " +
+                "falling back to SkipExisting.", EntityType.Conference);
+            mode = ConflictMode.SkipExisting;
+        }
+
         // TODO: call LeagueService.GetConferenceByExternalId for non-Blind modes.
         ResolvedAction action = new CreateAction(
             EntityType.Conference,
