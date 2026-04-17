@@ -111,7 +111,11 @@ public sealed class ImportPollingWorker(
         }
 
         var job = jobResult.Value;
-        await jobProcessor.MarkResolvingAsync(jobId, ct);
+        if (!await jobProcessor.MarkResolvingAsync(jobId, ct))
+        {
+            logger.LogWarning("Skipping AllOrNothing resolution for job {JobId}: job not found during MarkResolving.", jobId.Value);
+            return;
+        }
 
         var rows = await rowRepository.GetAllPendingForJobAsync(jobId, ct);
         var failures = new List<(ImportRow Row, string Reason)>();

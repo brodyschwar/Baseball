@@ -26,13 +26,11 @@ public static class ImportScriptRunEndpoints
         runsGroup.MapGet("/{runId:guid}", GetRunAsync);
 
         // POST /import/scripts/runs/{runId}/cancel — Request cancellation
-        runsGroup.MapPost("/{runId:guid}/cancel", CancelRunAsync)
-            .RequireAuthorization();
+        runsGroup.MapPost("/{runId:guid}/cancel", CancelRunAsync);
 
         // POST /import/scripts/{scriptId}/runs — Invoke script
         // Registered on the root group to avoid ambiguity with /import/scripts/runs
-        app.MapPost("/import/scripts/{scriptId}/runs", InvokeAsync)
-            .RequireAuthorization();
+        app.MapPost("/import/scripts/{scriptId}/runs", InvokeAsync);
 
         return app;
     }
@@ -48,7 +46,7 @@ public static class ImportScriptRunEndpoints
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 200);
 
-        if (status is not null && !Enum.IsDefined(typeof(ImportScriptRunStatus), status))
+        if (status is not null && !Enum.TryParse<ImportScriptRunStatus>(status, ignoreCase: true, out _))
             return Results.BadRequest(new { error = $"Unknown status: '{status}'." });
 
         var query = new ListImportScriptRunsQuery(scriptId, status, page, pageSize);

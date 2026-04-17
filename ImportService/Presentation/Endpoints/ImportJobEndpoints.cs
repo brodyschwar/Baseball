@@ -20,8 +20,7 @@ public static class ImportJobEndpoints
 
         // POST /import/jobs — Upload CSV file
         group.MapPost("/", UploadAsync)
-            .DisableAntiforgery()
-            .RequireAuthorization();
+            .DisableAntiforgery();
 
         // GET /import/jobs/{id} — Job status + summary counts
         group.MapGet("/{id:guid}", GetJobAsync);
@@ -30,8 +29,7 @@ public static class ImportJobEndpoints
         group.MapGet("/{id:guid}/rows", GetRowsAsync);
 
         // POST /import/jobs/{id}/retry — Retry failed rows
-        group.MapPost("/{id:guid}/retry", RetryAsync)
-            .RequireAuthorization();
+        group.MapPost("/{id:guid}/retry", RetryAsync);
 
         return app;
     }

@@ -8,8 +8,12 @@ namespace ImportService.Application.Abstractions.Importing;
 /// </summary>
 public interface IImportJobProcessor
 {
-    Task MarkResolvingAsync(ImportJobId jobId, CancellationToken ct);
-    Task MarkResolutionFailedAsync(ImportJobId jobId, CancellationToken ct);
-    Task MarkProcessingAsync(ImportJobId jobId, CancellationToken ct);
-    Task MarkFailedAsync(ImportJobId jobId, CancellationToken ct);
+    /// <returns><c>true</c> if the transition succeeded; <c>false</c> if the job was not found.</returns>
+    Task<bool> MarkResolvingAsync(ImportJobId jobId, CancellationToken ct);
+    /// <returns><c>true</c> if the transition succeeded; <c>false</c> if the job was not found.</returns>
+    Task<bool> MarkResolutionFailedAsync(ImportJobId jobId, CancellationToken ct);
+    /// <returns><c>true</c> if the transition succeeded; <c>false</c> if the job was not found.</returns>
+    Task<bool> MarkProcessingAsync(ImportJobId jobId, CancellationToken ct);
+    /// <returns><c>true</c> if the transition succeeded; <c>false</c> if the job was not found.</returns>
+    Task<bool> MarkFailedAsync(ImportJobId jobId, CancellationToken ct);
 }
