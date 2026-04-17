@@ -3,6 +3,7 @@ using CsvHelper;
 using ErrorOr;
 using ImportService.Application.Abstractions.Messaging;
 using ImportService.Application.Abstractions.Parsing;
+using ImportService.Application.Abstractions.Pipeline;
 using ImportService.Application.Abstractions.Repositories;
 using ImportService.Application.RowDtos;
 using ImportService.Domain.ImportJob;
@@ -16,6 +17,7 @@ public class UploadImportFileCommandHandler(
     IImportRowRepository rowRepository,
     IUnitOfWork unitOfWork,
     ICsvParserFactory parserFactory,
+    IImportPipelineDispatcher pipelineDispatcher,
     TimeProvider timeProvider)
     : ICommandHandler<UploadImportFileCommand, ImportJobId>
 {
@@ -23,6 +25,12 @@ public class UploadImportFileCommandHandler(
         UploadImportFileCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!pipelineDispatcher.IsRegistered(command.EntityType))
+            return Error.Validation(
+                "Import.NoPipelineRegistered",
+                $"No import pipeline is registered for entity type '{command.EntityType}'. " +
+                "The file was not accepted.");
+
         if (!parserFactory.TryGetParser(command.EntityType, command.Source, out var parser))
             return Error.Validation(
                 "Import.NoParserRegistered",

@@ -12,6 +12,12 @@ namespace ImportService.Application.Abstractions.Pipeline;
 public interface IImportPipelineDispatcher
 {
     /// <summary>
+    /// Returns <c>true</c> if a pipeline is registered for the given <paramref name="entityType"/>.
+    /// Use this at upload time to fail fast before staging rows.
+    /// </summary>
+    bool IsRegistered(EntityType entityType);
+
+    /// <summary>
     /// Deserializes <c>row.RawPayload</c> to the correct <c>TDto</c>, then delegates to
     /// the registered <see cref="IImportPipeline{TDto}.ResolveAsync"/>.
     /// </summary>

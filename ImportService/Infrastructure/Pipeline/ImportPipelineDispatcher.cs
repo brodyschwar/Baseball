@@ -17,6 +17,8 @@ public sealed class ImportPipelineDispatcher : IImportPipelineDispatcher
         _registry = entries.ToDictionary(e => e.EntityType);
     }
 
+    public bool IsRegistered(EntityType entityType) => _registry.ContainsKey(entityType);
+
     public Task<ResolvedAction> ResolveAsync(ImportRow row, ConflictMode mode, CancellationToken ct)
     {
         var entry = GetEntry(row.EntityType);

@@ -2,10 +2,8 @@ using ImportService.Application.Abstractions.Repositories;
 using ImportService.Application.Abstractions.Scripts;
 using ImportService.Domain.Enums;
 using ImportService.Domain.ImportScriptRun;
-using ImportService.Domain.ValueObjects;
 using ImportService.Infrastructure.Scripts;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -92,91 +90,99 @@ public sealed class ImportScriptRunner(
             return;
         }
 
+        var runReporterLogger = sp.GetRequiredService<ILogger<RunProgressReporter>>();
         var channel = channelRegistry.Register(run.Id);
-        var configuration = new ScriptRunConfiguration(run.ConflictMode, run.FailureMode);
-        var reporter = new RunProgressReporter(run, channel.Writer, time, unitOfWork, options.Value);
-        var bag = new ScriptDataBag();
-        var context = script.CreateContext(run.Id, parameters, configuration, bag, reporter);
-
-        run.MarkStarted(time);
-        await unitOfWork.CommitAsync(ct);
-
-        IReadOnlyList<IScriptStep> steps;
         try
         {
-            steps = script.BuildSteps(sp);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to build steps for script {ScriptId}", run.ScriptId);
-            await FailRunAsync(run, $"Failed to build steps: {ex.Message}",
-                channel, repository, unitOfWork, time, ct);
-            return;
-        }
+            var configuration = new ScriptRunConfiguration(run.ConflictMode, run.FailureMode);
+            var reporter = new RunProgressReporter(run, channel.Writer, time, unitOfWork, options.Value, runReporterLogger);
+            var bag = new ScriptDataBag();
+            var context = script.CreateContext(run.Id, parameters, configuration, bag, reporter);
 
-        var failed = false;
-        for (var i = 0; i < steps.Count; i++)
-        {
-            var step = steps[i];
-            var now  = time.GetUtcNow();
-
-            run.BeginStep(i, step.Name, now);
-            await channel.Writer.WriteAsync(new StepStartedEvent(run.Id, now, i, step.Name), ct);
+            run.MarkStarted(time);
             await unitOfWork.CommitAsync(ct);
 
+            IReadOnlyList<IScriptStep> steps;
             try
             {
-                await step.ExecuteAsync(context, ct);
+                steps = script.BuildSteps(sp);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Step '{StepName}' of script {ScriptId} threw an unhandled exception",
-                    step.Name, run.ScriptId);
-
-                var completedAt = time.GetUtcNow();
-                run.CompleteStep(i, completedAt, StepStatus.Failed, ex.Message);
-                await unitOfWork.CommitAsync(ct);
-                await FailRunAsync(run, $"Step '{step.Name}' threw: {ex.Message}",
+                logger.LogError(ex, "Failed to build steps for script {ScriptId}", run.ScriptId);
+                await FailRunAsync(run, $"Failed to build steps: {ex.Message}",
                     channel, repository, unitOfWork, time, ct);
-                failed = true;
-                break;
+                return;
             }
 
-            var stepCompleted = time.GetUtcNow();
-            run.CompleteStep(i, stepCompleted, StepStatus.Completed);
-
-            var stepResult = run.StepResults[i];
-            var durationMs = (long)(stepCompleted - stepResult.StartedAt).TotalMilliseconds;
-            await channel.Writer.WriteAsync(
-                new StepCompletedEvent(run.Id, stepCompleted, i, step.Name,
-                    stepResult.Succeeded, stepResult.Failed, durationMs), ct);
-
-            await unitOfWork.CommitAsync(ct);
-
-            if (configuration.FailureMode == FailureMode.StopOnFirstFailure && run.FailedItems > 0)
+            var failed = false;
+            for (var i = 0; i < steps.Count; i++)
             {
-                await FailRunAsync(run, "StopOnFirstFailure triggered after step completed with failures.",
-                    channel, repository, unitOfWork, time, ct);
-                failed = true;
-                break;
+                var step = steps[i];
+                var now  = time.GetUtcNow();
+
+                run.BeginStep(i, step.Name, now);
+                await channel.Writer.WriteAsync(new StepStartedEvent(run.Id, now, i, step.Name), ct);
+                await unitOfWork.CommitAsync(ct);
+
+                try
+                {
+                    await step.ExecuteAsync(context, ct);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Step '{StepName}' of script {ScriptId} threw an unhandled exception",
+                        step.Name, run.ScriptId);
+
+                    var completedAt = time.GetUtcNow();
+                    run.CompleteStep(i, completedAt, StepStatus.Failed, ex.Message);
+                    await unitOfWork.CommitAsync(ct);
+                    await FailRunAsync(run, $"Step '{step.Name}' threw: {ex.Message}",
+                        channel, repository, unitOfWork, time, ct);
+                    failed = true;
+                    break;
+                }
+
+                var stepCompleted = time.GetUtcNow();
+                run.CompleteStep(i, stepCompleted, StepStatus.Completed);
+
+                var stepResult = run.StepResults[i];
+                var durationMs = (long)(stepCompleted - stepResult.StartedAt).TotalMilliseconds;
+                await channel.Writer.WriteAsync(
+                    new StepCompletedEvent(run.Id, stepCompleted, i, step.Name,
+                        stepResult.Succeeded, stepResult.Failed, durationMs), ct);
+
+                await unitOfWork.CommitAsync(ct);
+
+                if (configuration.FailureMode == FailureMode.StopOnFirstFailure && run.FailedItems > 0)
+                {
+                    await FailRunAsync(run, "StopOnFirstFailure triggered after step completed with failures.",
+                        channel, repository, unitOfWork, time, ct);
+                    failed = true;
+                    break;
+                }
+            }
+
+            if (!failed)
+            {
+                run.MarkCompleted(time);
+                await unitOfWork.CommitAsync(ct);
+
+                var completedAt = run.CompletedAt ?? time.GetUtcNow();
+                var startedAt   = run.StartedAt   ?? completedAt;
+                var durationMs  = (long)(completedAt - startedAt).TotalMilliseconds;
+
+                await channel.Writer.WriteAsync(
+                    new RunCompletedEvent(run.Id, completedAt, run.SucceededItems, run.FailedItems, durationMs), ct);
             }
         }
-
-        if (!failed)
+        finally
         {
-            run.MarkCompleted(time);
-            await unitOfWork.CommitAsync(ct);
-
-            var completedAt = run.CompletedAt ?? time.GetUtcNow();
-            var startedAt   = run.StartedAt   ?? completedAt;
-            var durationMs  = (long)(completedAt - startedAt).TotalMilliseconds;
-
-            await channel.Writer.WriteAsync(
-                new RunCompletedEvent(run.Id, completedAt, run.SucceededItems, run.FailedItems, durationMs), ct);
+            // Guarantee the channel is completed and the registry entry is removed even if
+            // FailRunAsync itself throws (e.g. its WriteAsync fails on a disconnected client).
+            channel.Writer.TryComplete();
+            channelRegistry.Unregister(run.Id);
         }
-
-        channel.Writer.Complete();
-        channelRegistry.Unregister(run.Id);
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────

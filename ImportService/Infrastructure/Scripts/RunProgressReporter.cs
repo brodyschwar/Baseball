@@ -4,6 +4,7 @@ using ImportService.Application.Abstractions.Scripts;
 using ImportService.Domain.ImportScriptRun;
 using ImportService.Domain.ValueObjects;
 using ImportService.Infrastructure.BackgroundServices;
+using Microsoft.Extensions.Logging;
 
 namespace ImportService.Infrastructure.Scripts;
 
@@ -11,6 +12,8 @@ namespace ImportService.Infrastructure.Scripts;
 /// Bridges an executing <see cref="IScriptStep"/> to the SSE channel and the in-memory
 /// aggregate. Writes <see cref="ImportScriptProgressEvent"/> to the channel and calls
 /// aggregate mutators, flushing to the database on a configurable interval.
+/// SSE writes are best-effort: channel errors from client disconnects are swallowed
+/// so that step logic is not coupled to client connectivity.
 /// </summary>
 public sealed class RunProgressReporter : IRunProgressReporter
 {
@@ -18,6 +21,7 @@ public sealed class RunProgressReporter : IRunProgressReporter
     private readonly ChannelWriter<ImportScriptProgressEvent> _writer;
     private readonly TimeProvider _timeProvider;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<RunProgressReporter> _logger;
     private readonly int _flushIntervalItems;
     private readonly TimeSpan _flushInterval;
 
@@ -29,12 +33,14 @@ public sealed class RunProgressReporter : IRunProgressReporter
         ChannelWriter<ImportScriptProgressEvent> writer,
         TimeProvider timeProvider,
         IUnitOfWork unitOfWork,
-        ImportScriptRunnerOptions options)
+        ImportScriptRunnerOptions options,
+        ILogger<RunProgressReporter> logger)
     {
         _run = run;
         _writer = writer;
         _timeProvider = timeProvider;
         _unitOfWork = unitOfWork;
+        _logger = logger;
         _flushIntervalItems = options.FlushIntervalItems;
         _flushInterval = options.FlushInterval;
         _lastFlushedAt = timeProvider.GetUtcNow();
@@ -45,7 +51,7 @@ public sealed class RunProgressReporter : IRunProgressReporter
         _run.SetTotalItems(total);
 
         var now = _timeProvider.GetUtcNow();
-        await _writer.WriteAsync(new ProgressEvent(
+        await TryWriteAsync(new ProgressEvent(
             _run.Id,
             now,
             _run.ProcessedItems,
@@ -66,7 +72,7 @@ public sealed class RunProgressReporter : IRunProgressReporter
         _itemsSinceFlush++;
 
         var now = _timeProvider.GetUtcNow();
-        await _writer.WriteAsync(new ProgressEvent(
+        await TryWriteAsync(new ProgressEvent(
             _run.Id,
             now,
             _run.ProcessedItems,
@@ -86,7 +92,25 @@ public sealed class RunProgressReporter : IRunProgressReporter
     public async ValueTask PostMessageAsync(string message, CancellationToken ct)
     {
         var now = _timeProvider.GetUtcNow();
-        await _writer.WriteAsync(new MessageEvent(_run.Id, now, message), ct);
+        await TryWriteAsync(new MessageEvent(_run.Id, now, message), ct);
+    }
+
+    /// <summary>
+    /// Writes an event to the SSE channel, swallowing channel errors from client disconnects.
+    /// Step logic must not be coupled to client connectivity.
+    /// </summary>
+    private async ValueTask TryWriteAsync(ImportScriptProgressEvent evt, CancellationToken ct)
+    {
+        try
+        {
+            await _writer.WriteAsync(evt, ct);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ChannelClosedException)
+        {
+            _logger.LogDebug(
+                "SSE channel for run {RunId} closed or cancelled during write (client likely disconnected).",
+                _run.Id.Value);
+        }
     }
 
     private string? CurrentStepName()
