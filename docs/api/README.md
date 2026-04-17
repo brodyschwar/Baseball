@@ -19,6 +19,7 @@ A single port cannot serve both protocols without TLS. The gRPC port is HTTP/2-o
 | Stadium | `localhost:5400` | `localhost:5401` | [`protos/stadium/v1/stadium_service.proto`](../../../Baseball.Contracts/protos/stadium/v1/stadium_service.proto) | [stadium-service.md](./stadium-service.md) |
 | League | `localhost:5100` | `localhost:5101` | [`protos/league/v1/league_service.proto`](../../../Baseball.Contracts/protos/league/v1/league_service.proto) | [league-service.md](./league-service.md) |
 | Season | `localhost:5500` | `localhost:5501` | [`protos/season/v1/season_service.proto`](../../../Baseball.Contracts/protos/season/v1/season_service.proto) | [season-service.md](./season-service.md) |
+| Import | — | `localhost:5067` | HTTP/1.1 only — no gRPC | [import-service.md](./import-service.md) |
 
 Proto files live in the companion repository at `/Users/brodyschwartz/RiderProjects/Baseball.Contracts/`.
 
