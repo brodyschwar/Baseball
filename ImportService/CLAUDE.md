@@ -295,7 +295,10 @@ StepRunResult
 
 The **definition** of a script — its name, description, parameters, and steps. Implemented as C# classes registered in DI, not stored in the database. Adding a new script is a code deployment.
 
+Scripts implement the strongly-typed `IImportScript<TParams>` (not the base `IImportScript` directly). The base interface is used by the runner and registry, which work non-generically.
+
 ```csharp
+// Non-generic base — used by the runner and registry.
 public interface IImportScript
 {
     string Id { get; }         // stable slug, e.g. "mlb-stadiums"
@@ -305,10 +308,41 @@ public interface IImportScript
     IReadOnlyList<ImportSource> SupportedSources { get; }
     IReadOnlyList<ParameterDescriptor> Parameters { get; }
     IReadOnlyList<IScriptStep> BuildSteps(IServiceProvider scope);
+
+    // Default: creates a base ScriptExecutionContext with raw string parameters.
+    // Overridden via DIM in IImportScript<TParams> to produce a typed context.
+    ScriptExecutionContext CreateContext(
+        ImportScriptRunId runId,
+        IReadOnlyDictionary<string, string> rawParameters,
+        ScriptRunConfiguration configuration,
+        ScriptDataBag bag,
+        IRunProgressReporter reporter);
+}
+
+// Strongly-typed variant. Script classes implement this.
+public interface IImportScript<TParams> : IImportScript where TParams : ScriptParameters
+{
+    // Parse raw string dict → typed record. Called once per run, after validation.
+    TParams ParseParameters(IReadOnlyDictionary<string, string> raw);
+
+    // Script implementors declare typed steps here; BuildSteps DIM delegates to this.
+    IReadOnlyList<IScriptStep<TParams>> BuildTypedSteps(IServiceProvider scope);
+
+    // DIMs bridge the non-generic interface. Scripts do not override these.
+    IReadOnlyList<IScriptStep> IImportScript.BuildSteps(IServiceProvider scope)
+        => BuildTypedSteps(scope).Cast<IScriptStep>().ToList();
+
+    ScriptExecutionContext IImportScript.CreateContext(...) =>
+        new ScriptExecutionContext<TParams>(runId, ParseParameters(rawParameters), ...);
 }
 ```
 
-`ParameterDescriptor`:
+`ScriptParameters` — base record all typed parameter records extend:
+```csharp
+public abstract record ScriptParameters;
+```
+
+`ParameterDescriptor` — drives the API contract and `IParameterValidator` (string-level validation before `ParseParameters` is called):
 ```
 ParameterDescriptor
 ├── Name         (string — e.g. "year")
@@ -406,22 +440,41 @@ loop:
 The unit of composability within a script. Steps are executed in declared order. The shared `ScriptExecutionContext` passes data between steps.
 
 ```csharp
+// Non-generic base — used by the runner.
 public interface IScriptStep
 {
     string Name { get; }
     Task ExecuteAsync(ScriptExecutionContext context, CancellationToken ct);
 }
+
+// Strongly-typed variant. Step classes for a script implement this.
+// The DIM casts the base context to ScriptExecutionContext<TParams> before delegating.
+public interface IScriptStep<TParams> : IScriptStep where TParams : ScriptParameters
+{
+    Task ExecuteAsync(ScriptExecutionContext<TParams> context, CancellationToken ct);
+
+    Task IScriptStep.ExecuteAsync(ScriptExecutionContext context, CancellationToken ct)
+        => ExecuteAsync((ScriptExecutionContext<TParams>)context, ct);
+}
 ```
 
 **`ScriptExecutionContext`:**
 ```csharp
-public sealed class ScriptExecutionContext
+// Base context — runner holds this type.
+public class ScriptExecutionContext
 {
     public ImportScriptRunId RunId { get; }
-    public IReadOnlyDictionary<string, string> Parameters { get; }
+    public IReadOnlyDictionary<string, string> RawParameters { get; } // raw string dict; for logging
     public ScriptRunConfiguration Configuration { get; }
     public ScriptDataBag Bag { get; }          // typed inter-step data store
     public IRunProgressReporter Progress { get; }
+}
+
+// Typed context — produced by IImportScript<TParams>.CreateContext; received by IScriptStep<TParams>.
+public sealed class ScriptExecutionContext<TParams> : ScriptExecutionContext
+    where TParams : ScriptParameters
+{
+    public TParams Parameters { get; }  // parsed, strongly-typed; no string conversion needed in steps
 }
 ```
 
@@ -431,12 +484,13 @@ public sealed class ScriptExecutionContext
 ```
 Script: "Import 2024 Scheduled Games + Pitch Data"
 
-Step 1: FetchScheduledGamesStep
+Step 1: FetchScheduledGamesStep  (IScriptStep<ImportScheduledGamesParameters>)
+  → context.Parameters.Year — int, no parsing needed
   → calls SeasonService (or MLB Stats API)
   → produces List<ScheduledGameRowDto>
   → writes imported game IDs to Bag["game_ids"]
 
-Step 2: FetchPitchDataStep
+Step 2: FetchPitchDataStep  (IScriptStep<ImportScheduledGamesParameters>)
   → reads Bag["game_ids"]
   → calls PitchData API for each game
   → imports pitch-level records into future PitchService
@@ -473,10 +527,13 @@ loop:
 
   MarkStarted(run)
   register Channel<ImportScriptProgressEvent> in ImportScriptRunChannelRegistry
+  context ← script.CreateContext(run.Id, rawParameters, configuration, bag, reporter)
+            -- returns ScriptExecutionContext<TParams> for typed scripts
 
   for each step in script.BuildSteps(scope):
     run.BeginStep(index, step.Name, now)
     await step.ExecuteAsync(context, ct)
+    -- IScriptStep<TParams>.ExecuteAsync DIM casts context to ScriptExecutionContext<TParams>
 
     if context.Configuration.FailureMode = StopOnFirstFailure AND run.FailedItems > 0:
       run.CompleteStep(index, now, Failed)
@@ -592,12 +649,13 @@ Application/Abstractions/
 │   ├── ResolvedAction.cs             -- CreateAction | UpdateAction | SkipAction | FailAction
 │   └── ImportResult.cs               -- { IsSuccess, ErrorMessage? }
 └── Scripts/
-    ├── IImportScript.cs
+    ├── IImportScript.cs              -- IImportScript (base) + IImportScript<TParams>
     ├── IImportScriptRegistry.cs
-    ├── IScriptStep.cs
+    ├── IScriptStep.cs                -- IScriptStep (base) + IScriptStep<TParams>
     ├── IRunProgressReporter.cs
     ├── IParameterValidator.cs
-    ├── ScriptExecutionContext.cs
+    ├── ScriptExecutionContext.cs     -- ScriptExecutionContext (base) + ScriptExecutionContext<TParams>
+    ├── ScriptParameters.cs           -- abstract record ScriptParameters (base for typed param records)
     ├── ScriptDataBag.cs
     ├── ParameterDescriptor.cs
     ├── ScriptRunConfiguration.cs
@@ -915,6 +973,7 @@ ImportService/
 │   │       ├── IRunProgressReporter.cs
 │   │       ├── IParameterValidator.cs
 │   │       ├── ScriptExecutionContext.cs
+│   │       ├── ScriptParameters.cs
 │   │       ├── ScriptDataBag.cs
 │   │       ├── ParameterDescriptor.cs
 │   │       ├── ScriptRunConfiguration.cs
@@ -1097,8 +1156,6 @@ ImportService/
 ---
 
 ## Implementation Status
-
-Project stub exists at `ImportService/` with a bare `Program.cs`. Nothing meaningful is built yet.
 
 ### Build phases (use `/construct-service` per phase)
 
