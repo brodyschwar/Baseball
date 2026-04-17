@@ -38,13 +38,15 @@ public sealed class ImportScriptRunRehydrator : IRehydrator<ImportScriptRunPersi
             return Error.Failure("Rehydration.InvalidStepResults", $"Could not deserialize step_results_json: {ex.Message}");
         }
 
-        var stepResults = serializable.Select(s =>
+        var stepResults = new List<StepRunResult>(serializable.Count);
+        foreach (var s in serializable)
         {
-            Enum.TryParse<StepStatus>(s.Status, out var stepStatus);
-            return new StepRunResult(
+            if (!Enum.TryParse<StepStatus>(s.Status, out var stepStatus))
+                return Error.Failure("Rehydration.InvalidStepStatus", $"Unknown StepStatus: '{s.Status}'.");
+            stepResults.Add(new StepRunResult(
                 s.StepIndex, s.StepName, s.StartedAt, s.CompletedAt,
-                stepStatus, s.ItemsProduced, s.Succeeded, s.Failed, s.ErrorMessage);
-        });
+                stepStatus, s.ItemsProduced, s.Succeeded, s.Failed, s.ErrorMessage));
+        }
 
         return ImportScriptRun.Rehydrate(
             id:               ImportScriptRunId.From(model.Id),

@@ -10,9 +10,6 @@ public sealed class ScriptDataBag
     public void Set<T>(string key, T value) where T : notnull =>
         _data[key] = value;
 
-    public T Get<T>(string key) =>
-        (T)_data[key];
-
     public bool TryGet<T>(string key, out T? value)
     {
         if (_data.TryGetValue(key, out var raw) && raw is T typed)

@@ -150,7 +150,7 @@ public static class ImportScriptStreamEndpoints
 
     private static async Task WriteFrameAsync(HttpContext httpContext, string eventName, object data, CancellationToken ct)
     {
-        var json = JsonSerializer.Serialize(data, JsonOptions);
+        var json = JsonSerializer.Serialize(data, JsonOptions).ReplaceLineEndings("\\n");
         await httpContext.Response.WriteAsync($"event: {eventName}\ndata: {json}\n\n", ct);
         await httpContext.Response.Body.FlushAsync(ct);
     }

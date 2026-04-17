@@ -13,7 +13,9 @@ public sealed class ProcessItemsStep : IScriptStep<SlowCounterParameters>
 
     public async Task ExecuteAsync(ScriptExecutionContext<SlowCounterParameters> context, CancellationToken ct)
     {
-        var ids = context.Bag.Get<List<string>>(PrepareItemsStep.BagKey);
+        if (!context.Bag.TryGet<List<string>>(PrepareItemsStep.BagKey, out var ids) || ids is null)
+            throw new InvalidOperationException($"ScriptDataBag key '{PrepareItemsStep.BagKey}' was not set by the previous step.");
+
         var delayMs = context.Parameters.DelayMs;
         var failEvery = context.Parameters.FailEvery;
 
