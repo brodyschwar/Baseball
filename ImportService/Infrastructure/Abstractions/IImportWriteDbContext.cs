@@ -11,5 +11,6 @@ public interface IImportWriteDbContext
 {
     DbSet<ImportJobPersistenceModel> ImportJobs { get; }
     DbSet<ImportRowPersistenceModel> ImportRows { get; }
+    DbSet<ImportScriptRunPersistenceModel> ImportScriptRuns { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

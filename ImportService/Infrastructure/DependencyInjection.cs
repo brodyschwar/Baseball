@@ -1,9 +1,12 @@
 using ImportService.Application.Abstractions.Contexts;
 using ImportService.Application.Abstractions.Importing;
 using ImportService.Application.Abstractions.Parsing;
+using ImportService.Application.Abstractions.Pipeline;
 using ImportService.Application.Abstractions.Repositories;
+using ImportService.Application.Abstractions.Scripts;
 using ImportService.Domain.ImportJob;
 using ImportService.Domain.ImportRow;
+using ImportService.Domain.ImportScriptRun;
 using ImportService.Domain.ValueObjects;
 using ImportService.Infrastructure.Abstractions;
 using ImportService.Infrastructure.Abstractions.Mapping;
@@ -14,7 +17,10 @@ using ImportService.Infrastructure.Parsing.Retrosheet;
 using ImportService.Infrastructure.Persistence;
 using ImportService.Infrastructure.Persistence.Mappers;
 using ImportService.Infrastructure.Persistence.PersistenceModels;
+using ImportService.Infrastructure.Pipeline;
+using ImportService.Infrastructure.Pipeline.League;
 using ImportService.Infrastructure.Repositories;
+using ImportService.Infrastructure.Scripts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +46,8 @@ public static class DependencyInjection
         services.AddSingleton<IRehydrator<ImportJobPersistenceModel, ImportJob>, ImportJobRehydrator>();
         services.AddSingleton<IMapper<ImportRow, ImportRowPersistenceModel>, ImportRowMapper>();
         services.AddSingleton<IRehydrator<ImportRowPersistenceModel, ImportRow>, ImportRowRehydrator>();
+        services.AddSingleton<IMapper<ImportScriptRun, ImportScriptRunPersistenceModel>, ImportScriptRunMapper>();
+        services.AddSingleton<IRehydrator<ImportScriptRunPersistenceModel, ImportScriptRun>, ImportScriptRunRehydrator>();
 
         // ── Repositories ───────────────────────────────────────────────────────
         services.AddScoped<ImportJobRepository>();
@@ -52,12 +60,15 @@ public static class DependencyInjection
         services.AddScoped<IRepository<ImportRow, ImportRowId>>(sp => sp.GetRequiredService<ImportRowRepository>());
         services.AddScoped<IPersistenceSynchronizer>(sp => sp.GetRequiredService<ImportRowRepository>());
 
+        services.AddScoped<ImportScriptRunRepository>();
+        services.AddScoped<IImportScriptRunRepository>(sp => sp.GetRequiredService<ImportScriptRunRepository>());
+        services.AddScoped<IRepository<ImportScriptRun, ImportScriptRunId>>(sp => sp.GetRequiredService<ImportScriptRunRepository>());
+        services.AddScoped<IPersistenceSynchronizer>(sp => sp.GetRequiredService<ImportScriptRunRepository>());
+
         // ── Unit of Work ───────────────────────────────────────────────────────
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         // ── Parsing ────────────────────────────────────────────────────────────
-        // Parsers are registered as ICsvParser<object> — ICsvParser<TDto> is covariant (out TDto)
-        // so ICsvParser<LeagueRowDto> is assignment-compatible with ICsvParser<object>.
         services.AddSingleton<RetrosheetLeagueParser>();
         services.AddSingleton<ICsvParser<object>>(sp => sp.GetRequiredService<RetrosheetLeagueParser>());
 
@@ -73,9 +84,47 @@ public static class DependencyInjection
         services.AddScoped<IImportRowProcessor, ImportRowProcessor>();
         services.AddScoped<IImportJobProcessor, ImportJobProcessor>();
 
+        // ── ETL Pipeline ───────────────────────────────────────────────────────
+        // Each pipeline is registered as both its concrete type and IPipelineDispatchEntry
+        // so ImportPipelineDispatcher can resolve all entries via IEnumerable<IPipelineDispatchEntry>.
+        services.AddSingleton<LeagueImportPipeline>();
+        services.AddSingleton<IImportPipeline<Application.RowDtos.LeagueRowDto>>(
+            sp => sp.GetRequiredService<LeagueImportPipeline>());
+        services.AddSingleton<IPipelineDispatchEntry>(
+            sp => new PipelineDispatchEntry<Application.RowDtos.LeagueRowDto>(
+                sp.GetRequiredService<LeagueImportPipeline>()));
+
+        services.AddSingleton<ConferenceImportPipeline>();
+        services.AddSingleton<IImportPipeline<Application.RowDtos.ConferenceRowDto>>(
+            sp => sp.GetRequiredService<ConferenceImportPipeline>());
+        services.AddSingleton<IPipelineDispatchEntry>(
+            sp => new PipelineDispatchEntry<Application.RowDtos.ConferenceRowDto>(
+                sp.GetRequiredService<ConferenceImportPipeline>()));
+
+        services.AddSingleton<DivisionImportPipeline>();
+        services.AddSingleton<IImportPipeline<Application.RowDtos.DivisionRowDto>>(
+            sp => sp.GetRequiredService<DivisionImportPipeline>());
+        services.AddSingleton<IPipelineDispatchEntry>(
+            sp => new PipelineDispatchEntry<Application.RowDtos.DivisionRowDto>(
+                sp.GetRequiredService<DivisionImportPipeline>()));
+
+        services.AddSingleton<IImportPipelineDispatcher, ImportPipelineDispatcher>();
+
+        // ── Scripts Infrastructure ─────────────────────────────────────────────
+        // IImportScript implementations are registered individually as the interface
+        // so IEnumerable<IImportScript> resolves all of them for the registry.
+        // (No scripts are registered yet — stub for Wave 1B+.)
+
+        services.AddSingleton<IImportScriptRegistry, ImportScriptRegistry>();
+        services.AddSingleton<IParameterValidator, ParameterValidator>();
+        services.AddSingleton<ImportScriptRunChannelRegistry>();
+
         // ── Background Services ────────────────────────────────────────────────
         services.Configure<ImportPollingOptions>(configuration.GetSection("ImportPolling"));
         services.AddHostedService<ImportPollingWorker>();
+
+        services.Configure<ImportScriptRunnerOptions>(configuration.GetSection("ImportScriptRunner"));
+        services.AddHostedService<ImportScriptRunner>();
 
         return services;
     }

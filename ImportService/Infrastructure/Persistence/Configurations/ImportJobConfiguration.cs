@@ -15,6 +15,8 @@ public class ImportJobConfiguration : IEntityTypeConfiguration<ImportJobPersiste
         builder.Property(j => j.FileName).HasColumnName("file_name").HasMaxLength(500).IsRequired();
         builder.Property(j => j.EntityType).HasColumnName("entity_type").HasMaxLength(50).IsRequired();
         builder.Property(j => j.Source).HasColumnName("source").HasMaxLength(50).IsRequired();
+        builder.Property(j => j.ConflictMode).HasColumnName("conflict_mode").HasMaxLength(50).IsRequired();
+        builder.Property(j => j.FailureMode).HasColumnName("failure_mode").HasMaxLength(50).IsRequired();
         builder.Property(j => j.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
         builder.Property(j => j.AllOrNothing).HasColumnName("all_or_nothing").IsRequired();
         builder.Property(j => j.TotalRows).HasColumnName("total_rows").IsRequired();

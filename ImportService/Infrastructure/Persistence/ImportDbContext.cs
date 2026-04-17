@@ -11,6 +11,7 @@ public class ImportDbContext(DbContextOptions<ImportDbContext> options)
 {
     public DbSet<ImportJobPersistenceModel> ImportJobs { get; set; } = null!;
     public DbSet<ImportRowPersistenceModel> ImportRows { get; set; } = null!;
+    public DbSet<ImportScriptRunPersistenceModel> ImportScriptRuns { get; set; } = null!;
 
     // ── IImportDbQueryContext (read-only, AsNoTracking projections) ────────────
     IQueryable<ImportJobDto> IImportDbQueryContext.ImportJobs =>

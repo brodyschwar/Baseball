@@ -17,6 +17,7 @@ public class ImportRowConfiguration : IEntityTypeConfiguration<ImportRowPersiste
         builder.Property(r => r.Source).HasColumnName("source").HasMaxLength(50).IsRequired();
         builder.Property(r => r.ExternalId).HasColumnName("external_id").HasMaxLength(200).IsRequired();
         builder.Property(r => r.RawPayload).HasColumnName("raw_payload").HasColumnType("jsonb").IsRequired();
+        builder.Property(r => r.ResolvedAction).HasColumnName("resolved_action").HasColumnType("jsonb");
         builder.Property(r => r.Status).HasColumnName("status").HasMaxLength(50).IsRequired();
         builder.Property(r => r.ErrorMessage).HasColumnName("error_message");
         builder.Property(r => r.ProcessedAt).HasColumnName("processed_at");
