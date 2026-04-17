@@ -30,6 +30,7 @@ public sealed class ImportRowRehydrator : IRehydrator<ImportRowPersistenceModel,
             resolvedAction: model.ResolvedAction,
             status:         status,
             errorMessage:   model.ErrorMessage,
-            processedAt:    model.ProcessedAt);
+            processedAt:    model.ProcessedAt,
+            createdAt:      model.CreatedAt);
     }
 }

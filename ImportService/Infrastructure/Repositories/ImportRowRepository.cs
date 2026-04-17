@@ -129,7 +129,7 @@ public sealed class ImportRowRepository
                         r.Status == ImportRowStatus.Pending.ToString() &&
                         r.Priority == minPriority.Value)
             .OrderBy(r => r.Priority)
-            .ThenBy(r => r.Id)   // stable secondary sort (no CreatedAt on row)
+            .ThenBy(r => r.CreatedAt)
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 

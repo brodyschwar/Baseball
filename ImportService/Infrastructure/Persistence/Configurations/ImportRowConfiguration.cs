@@ -11,7 +11,7 @@ public class ImportRowConfiguration : IEntityTypeConfiguration<ImportRowPersiste
         builder.ToTable("import_rows");
         builder.HasKey(r => r.Id);
 
-        builder.Property(r => r.Id).HasColumnName("id");
+        builder.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(r => r.ImportJobId).HasColumnName("import_job_id").IsRequired();
         builder.Property(r => r.EntityType).HasColumnName("entity_type").HasMaxLength(50).IsRequired();
         builder.Property(r => r.Source).HasColumnName("source").HasMaxLength(50).IsRequired();
@@ -22,10 +22,11 @@ public class ImportRowConfiguration : IEntityTypeConfiguration<ImportRowPersiste
         builder.Property(r => r.ErrorMessage).HasColumnName("error_message");
         builder.Property(r => r.ProcessedAt).HasColumnName("processed_at");
         builder.Property(r => r.Priority).HasColumnName("priority").IsRequired();
+        builder.Property(r => r.CreatedAt).HasColumnName("created_at").IsRequired();
 
-        // Primary polling worker index: priority-ordered pending rows
-        builder.HasIndex(r => new { r.Status, r.Priority })
-            .HasDatabaseName("ix_import_rows_status_priority");
+        // Primary polling worker index: priority-ordered pending rows, then insertion order
+        builder.HasIndex(r => new { r.Status, r.Priority, r.CreatedAt })
+            .HasDatabaseName("ix_import_rows_status_priority_created_at");
 
         // GetImportJobRows query
         builder.HasIndex(r => r.ImportJobId)

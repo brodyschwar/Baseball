@@ -25,7 +25,6 @@ namespace ImportService.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ImportService.Infrastructure.Persistence.PersistenceModels.ImportJobPersistenceModel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -100,9 +99,12 @@ namespace ImportService.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ImportService.Infrastructure.Persistence.PersistenceModels.ImportRowPersistenceModel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
 
                     b.Property<string>("EntityType")
                         .IsRequired()
@@ -162,8 +164,8 @@ namespace ImportService.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("uq_import_rows_job_external_id");
 
-                    b.HasIndex("Status", "Priority")
-                        .HasDatabaseName("ix_import_rows_status_priority");
+                    b.HasIndex("Status", "Priority", "CreatedAt")
+                        .HasDatabaseName("ix_import_rows_status_priority_created_at");
 
                     b.ToTable("import_rows", (string)null);
                 });
@@ -171,7 +173,6 @@ namespace ImportService.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ImportService.Infrastructure.Persistence.PersistenceModels.ImportScriptRunPersistenceModel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -254,6 +255,7 @@ namespace ImportService.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ScriptId", "CreatedAt")
+                        .IsDescending(false, true)
                         .HasDatabaseName("ix_import_script_runs_script_id_created_at");
 
                     b.HasIndex("Status", "CreatedAt")

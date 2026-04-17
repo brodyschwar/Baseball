@@ -11,7 +11,7 @@ public class ImportJobConfiguration : IEntityTypeConfiguration<ImportJobPersiste
         builder.ToTable("import_jobs");
         builder.HasKey(j => j.Id);
 
-        builder.Property(j => j.Id).HasColumnName("id");
+        builder.Property(j => j.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(j => j.FileName).HasColumnName("file_name").HasMaxLength(500).IsRequired();
         builder.Property(j => j.EntityType).HasColumnName("entity_type").HasMaxLength(50).IsRequired();
         builder.Property(j => j.Source).HasColumnName("source").HasMaxLength(50).IsRequired();

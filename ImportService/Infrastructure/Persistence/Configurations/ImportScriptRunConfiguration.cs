@@ -11,7 +11,7 @@ public class ImportScriptRunConfiguration : IEntityTypeConfiguration<ImportScrip
         builder.ToTable("import_script_runs");
         builder.HasKey(r => r.Id);
 
-        builder.Property(r => r.Id).HasColumnName("id");
+        builder.Property(r => r.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(r => r.ScriptId).HasColumnName("script_id").HasMaxLength(100).IsRequired();
         builder.Property(r => r.ScriptName).HasColumnName("script_name").HasMaxLength(200).IsRequired();
         builder.Property(r => r.ParametersJson).HasColumnName("parameters_json").HasColumnType("jsonb").IsRequired();
@@ -33,8 +33,9 @@ public class ImportScriptRunConfiguration : IEntityTypeConfiguration<ImportScrip
         builder.HasIndex(r => new { r.Status, r.CreatedAt })
             .HasDatabaseName("ix_import_script_runs_status_created_at");
 
-        // List runs by script
+        // List runs by script, newest first
         builder.HasIndex(r => new { r.ScriptId, r.CreatedAt })
+            .IsDescending(false, true)
             .HasDatabaseName("ix_import_script_runs_script_id_created_at");
     }
 }

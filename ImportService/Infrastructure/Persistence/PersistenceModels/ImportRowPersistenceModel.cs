@@ -24,4 +24,6 @@ public class ImportRowPersistenceModel
     /// Set from <c>ImportPriority.For(EntityType)</c> on insert.
     /// </summary>
     public int Priority { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
 }

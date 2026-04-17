@@ -21,6 +21,7 @@ public sealed class ImportRowMapper : IMapper<DomainImportRow, ImportRowPersiste
         model.ErrorMessage   = aggregate.ErrorMessage;
         model.ProcessedAt    = aggregate.ProcessedAt;
         model.Priority       = ImportPriority.For(aggregate.EntityType);
+        model.CreatedAt      = aggregate.CreatedAt;
 
         return Result.Success;
     }

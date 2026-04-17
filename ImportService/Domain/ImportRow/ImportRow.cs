@@ -21,6 +21,7 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
     public ImportRowStatus Status { get; private set; }
     public string? ErrorMessage { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
 
     private ImportRow(ImportRowId id) : base(id)
     {
@@ -56,6 +57,7 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
             Status = ImportRowStatus.Pending,
             ErrorMessage = null,
             ProcessedAt = null,
+            CreatedAt = now,
         };
 
         row.Raise(new ImportRowStaged(row.Id, importJobId, entityType, source, externalId, now));
@@ -75,7 +77,8 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
         string? resolvedAction,
         ImportRowStatus status,
         string? errorMessage,
-        DateTimeOffset? processedAt)
+        DateTimeOffset? processedAt,
+        DateTimeOffset createdAt)
     {
         return new ImportRow(id)
         {
@@ -88,6 +91,7 @@ public sealed class ImportRow : AggregateRoot<ImportRowId>
             Status = status,
             ErrorMessage = errorMessage,
             ProcessedAt = processedAt,
+            CreatedAt = createdAt,
         };
     }
 
