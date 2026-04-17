@@ -18,6 +18,8 @@ public static class DependencyInjection
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapImportJobEndpoints();
+        app.MapImportScriptEndpoints();
+        app.MapImportScriptRunEndpoints();
         return app;
     }
 }
