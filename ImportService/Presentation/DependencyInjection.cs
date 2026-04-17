@@ -20,6 +20,7 @@ public static class DependencyInjection
         app.MapImportJobEndpoints();
         app.MapImportScriptEndpoints();
         app.MapImportScriptRunEndpoints();
+        app.MapImportScriptStreamEndpoints();
         return app;
     }
 }

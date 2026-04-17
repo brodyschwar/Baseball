@@ -21,6 +21,7 @@ using ImportService.Infrastructure.Pipeline;
 using ImportService.Infrastructure.Pipeline.League;
 using ImportService.Infrastructure.Repositories;
 using ImportService.Infrastructure.Scripts;
+using ImportService.Infrastructure.Scripts.Definitions.SlowCounterScript;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -113,7 +114,7 @@ public static class DependencyInjection
         // ── Scripts Infrastructure ─────────────────────────────────────────────
         // IImportScript implementations are registered individually as the interface
         // so IEnumerable<IImportScript> resolves all of them for the registry.
-        // (No scripts are registered yet — stub for Wave 1B+.)
+        services.AddSingleton<IImportScript, SlowCounterScript>();
 
         services.AddSingleton<IImportScriptRegistry, ImportScriptRegistry>();
         services.AddSingleton<IParameterValidator, ParameterValidator>();
