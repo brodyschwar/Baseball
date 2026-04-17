@@ -94,7 +94,7 @@ public sealed class ImportScriptRunner(
 
         var channel = channelRegistry.Register(run.Id);
         var configuration = new ScriptRunConfiguration(run.ConflictMode, run.FailureMode);
-        var reporter = new RunProgressReporter(run, channel.Writer, time);
+        var reporter = new RunProgressReporter(run, channel.Writer, time, unitOfWork, options.Value);
         var bag = new ScriptDataBag();
         var context = script.CreateContext(run.Id, parameters, configuration, bag, reporter);
 

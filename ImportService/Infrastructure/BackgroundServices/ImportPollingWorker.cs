@@ -5,9 +5,7 @@ using ImportService.Application.Abstractions.Repositories;
 using ImportService.Domain.Enums;
 using ImportService.Domain.ImportRow;
 using ImportService.Domain.ValueObjects;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
+using ImportService.Infrastructure.Pipeline;
 using Microsoft.Extensions.Options;
 
 namespace ImportService.Infrastructure.BackgroundServices;
@@ -124,7 +122,7 @@ public sealed class ImportPollingWorker(
             try
             {
                 var action = await pipelineDispatcher.ResolveAsync(row, job.ConflictMode, ct);
-                var serialized = System.Text.Json.JsonSerializer.Serialize(action, action.GetType());
+                var serialized = ResolvedActionSerializer.Serialize(action);
                 row.MarkResolved(serialized);
 
                 if (action is FailAction fail)
@@ -172,17 +170,9 @@ public sealed class ImportPollingWorker(
         {
             ResolvedAction action;
 
-            if (row.ResolvedAction is not null)
-            {
-                // AllOrNothing post-resolution: action was pre-computed and serialised.
-                // TODO: deserialise polymorphically from row.ResolvedAction JSON.
-                // For now fall through to re-resolve (safe but sub-optimal).
-                action = await ResolveRowAsync(row, jobRepository, pipelineDispatcher, ct);
-            }
-            else
-            {
-                action = await ResolveRowAsync(row, jobRepository, pipelineDispatcher, ct);
-            }
+            action = row.ResolvedAction is not null
+                ? ResolvedActionSerializer.Deserialize(row.ResolvedAction)
+                : await ResolveRowAsync(row, jobRepository, pipelineDispatcher, ct);
 
             switch (action)
             {
