@@ -22,6 +22,7 @@ public class GetStadiumByIdQueryHandler(
         var model = await _db.Stadiums
             .Include(s => s.ExternalIds)
             .Include(s => s.AttributePeriods)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.Id == query.StadiumId, cancellationToken);
 
         if (model is null)
