@@ -51,7 +51,8 @@ public static class DependencyInjection
 
     private static void RegisterValidators(IServiceCollection services)
     {
-        services.AddSingleton<IValidator<RegisterStadiumRequest>,               RegisterStadiumRequestValidator>();
+        services.AddSingleton<IValidator<RegisterStadiumRequest>,                    RegisterStadiumRequestValidator>();
+        services.AddSingleton<IValidator<RecordStadiumAttributeChangeRequest>,       RecordStadiumAttributeChangeRequestValidator>();
         services.AddSingleton<IValidator<UpdateStadiumAttributesRequest>,       UpdateStadiumAttributesRequestValidator>();
         services.AddSingleton<IValidator<CloseStadiumRequest>,                  CloseStadiumRequestValidator>();
         services.AddSingleton<IValidator<AssignStadiumExternalIdRequest>,       AssignStadiumExternalIdRequestValidator>();
@@ -62,6 +63,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<WasStadiumActiveOnRequest>,            WasStadiumActiveOnRequestValidator>();
         services.AddSingleton<IValidator<GetAllStadiumsRequest>,                GetAllStadiumsRequestValidator>();
         services.AddSingleton<IValidator<GetStadiumAttributesOnRequest>,        GetStadiumAttributesOnRequestValidator>();
+        services.AddSingleton<IValidator<GetStadiumAttributePeriodsRequest>,   GetStadiumAttributePeriodsRequestValidator>();
     }
 
     private static void RegisterQueryHandlers(IServiceCollection services)

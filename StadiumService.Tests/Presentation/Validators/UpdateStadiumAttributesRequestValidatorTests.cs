@@ -12,174 +12,95 @@ public class UpdateStadiumAttributesRequestValidatorTests
     [SetUp]
     public void SetUp() => _validator = new UpdateStadiumAttributesRequestValidator();
 
-    // --- At-least-one-field-required ---
+    // ── stadium_id ────────────────────────────────────────────────────────────
+
+    [Test]
+    public void StadiumId_WhenMissing_FailsValidation()
+    {
+        var request = new UpdateStadiumAttributesRequest { Name = "New Name" };
+        var result  = _validator.Validate(request);
+        Assert.That(result.IsValid, Is.False);
+        Assert.That(result.Errors.Any(e => e.PropertyName == "StadiumId"), Is.True);
+    }
+
+    [Test]
+    public void StadiumId_WhenNotAGuid_FailsValidation()
+    {
+        var request = new UpdateStadiumAttributesRequest { StadiumId = "not-a-guid", Name = "New Name" };
+        var result  = _validator.Validate(request);
+        Assert.That(result.IsValid, Is.False);
+        Assert.That(result.Errors.Any(e => e.PropertyName == "StadiumId"), Is.True);
+    }
+
+    [Test]
+    public void StadiumId_WhenValidGuid_PassesStadiumIdRule()
+    {
+        var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId, Name = "New Name" };
+        var result  = _validator.Validate(request);
+        Assert.That(result.Errors.Any(e => e.PropertyName == "StadiumId"), Is.False);
+    }
+
+    // ── at-least-one attribute ────────────────────────────────────────────────
 
     [Test]
     public void NoFieldsProvided_FailsValidation()
     {
         var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId };
-
-        var result = _validator.Validate(request);
-
+        var result  = _validator.Validate(request);
         Assert.That(result.IsValid, Is.False);
         Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("at least one attribute")), Is.True);
     }
 
     [Test]
-    public void OnlyNameProvided_PassesAtLeastOneCheck()
+    public void NameProvided_PassesAtLeastOneCheck()
     {
         var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId, Name = "New Name" };
-
-        var result = _validator.Validate(request);
-
+        var result  = _validator.Validate(request);
         Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("at least one attribute")), Is.False);
     }
 
-    [Test]
-    public void OnlyPlayingSurfaceProvided_PassesAtLeastOneCheck()
-    {
-        var request = new UpdateStadiumAttributesRequest
-        {
-            StadiumId = ValidStadiumId,
-            PlayingSurface = PlayingSurfaceType.ArtificialTurf
-        };
-
-        var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("at least one attribute")), Is.False);
-    }
+    // ── name ──────────────────────────────────────────────────────────────────
 
     [Test]
-    public void OnlyCapacityProvided_PassesAtLeastOneCheck()
+    public void Name_WhenEmptyString_FailsValidation()
     {
-        var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId, Capacity = 40000 };
-
-        var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("at least one attribute")), Is.False);
-    }
-
-    [Test]
-    public void OnlyClearCapacityTrue_PassesAtLeastOneCheck()
-    {
-        var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId, ClearCapacity = true };
-
-        var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("at least one attribute")), Is.False);
-    }
-
-    [Test]
-    public void OnlyDimensionsProvided_PassesAtLeastOneCheck()
-    {
-        var request = new UpdateStadiumAttributesRequest
-        {
-            StadiumId = ValidStadiumId,
-            Dimensions = new FieldDimensions { LeftField = 330, Center = 400, RightField = 330 }
-        };
-
-        var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("at least one attribute")), Is.False);
-    }
-
-    [Test]
-    public void OnlyClearDimensionsTrue_PassesAtLeastOneCheck()
-    {
-        var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId, ClearDimensions = true };
-
-        var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("at least one attribute")), Is.False);
-    }
-
-    // --- LeftCenter ---
-
-    [Test]
-    public void Dimensions_WithNegativeLeftCenter_FailsValidation()
-    {
-        var request = new UpdateStadiumAttributesRequest
-        {
-            StadiumId = ValidStadiumId,
-            Dimensions = new FieldDimensions { LeftField = 330, Center = 400, RightField = 330, LeftCenter = -1 }
-        };
-
-        var result = _validator.Validate(request);
-
+        var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId, Name = "" };
+        var result  = _validator.Validate(request);
         Assert.That(result.IsValid, Is.False);
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("left_center")), Is.True);
+        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("must not be empty")), Is.True);
     }
 
     [Test]
-    public void Dimensions_WithZeroLeftCenter_PassesValidation()
+    public void Name_WhenWhitespaceOnly_FailsValidation()
     {
-        var request = new UpdateStadiumAttributesRequest
-        {
-            StadiumId = ValidStadiumId,
-            Dimensions = new FieldDimensions { LeftField = 330, Center = 400, RightField = 330, LeftCenter = 0 }
-        };
-
-        var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("left_center")), Is.False);
-    }
-
-    [Test]
-    public void Dimensions_WithPositiveLeftCenter_PassesValidation()
-    {
-        var request = new UpdateStadiumAttributesRequest
-        {
-            StadiumId = ValidStadiumId,
-            Dimensions = new FieldDimensions { LeftField = 330, Center = 400, RightField = 330, LeftCenter = 370 }
-        };
-
-        var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("left_center")), Is.False);
-    }
-
-    // --- RightCenter ---
-
-    [Test]
-    public void Dimensions_WithNegativeRightCenter_FailsValidation()
-    {
-        var request = new UpdateStadiumAttributesRequest
-        {
-            StadiumId = ValidStadiumId,
-            Dimensions = new FieldDimensions { LeftField = 330, Center = 400, RightField = 330, RightCenter = -1 }
-        };
-
-        var result = _validator.Validate(request);
-
+        var request = new UpdateStadiumAttributesRequest { StadiumId = ValidStadiumId, Name = "   " };
+        var result  = _validator.Validate(request);
         Assert.That(result.IsValid, Is.False);
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("right_center")), Is.True);
+        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("must not be empty")), Is.True);
     }
 
     [Test]
-    public void Dimensions_WithZeroRightCenter_PassesValidation()
+    public void Name_WhenExactly200Chars_PassesValidation()
     {
         var request = new UpdateStadiumAttributesRequest
         {
             StadiumId = ValidStadiumId,
-            Dimensions = new FieldDimensions { LeftField = 330, Center = 400, RightField = 330, RightCenter = 0 }
+            Name      = new string('A', 200)
         };
-
         var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("right_center")), Is.False);
+        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("200 characters")), Is.False);
     }
 
     [Test]
-    public void Dimensions_WithPositiveRightCenter_PassesValidation()
+    public void Name_WhenOver200Chars_FailsValidation()
     {
         var request = new UpdateStadiumAttributesRequest
         {
             StadiumId = ValidStadiumId,
-            Dimensions = new FieldDimensions { LeftField = 330, Center = 400, RightField = 330, RightCenter = 370 }
+            Name      = new string('A', 201)
         };
-
         var result = _validator.Validate(request);
-
-        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("right_center")), Is.False);
+        Assert.That(result.IsValid, Is.False);
+        Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("200 characters")), Is.True);
     }
 }

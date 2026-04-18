@@ -19,15 +19,11 @@ public class UpdateStadiumAttributesCommandHandler(
         var loadResult = await _repository.GetByIdAsync(command.StadiumId, cancellationToken);
         if (loadResult.IsError) return loadResult.Errors;
 
-        var updateResult = loadResult.Value.UpdateAttributes(
-            command.Name,
-            command.PlayingSurface,
-            command.ClearCapacity,
-            command.Capacity,
-            command.ClearDimensions,
-            command.Dimensions,
-            _timeProvider);
-        if (updateResult.IsError) return updateResult.Errors;
+        if (command.Name is not null)
+        {
+            var renameResult = loadResult.Value.Rename(command.Name, _timeProvider);
+            if (renameResult.IsError) return renameResult.Errors;
+        }
 
         var commitResult = await _unitOfWork.CommitAsync(cancellationToken);
         return commitResult.IsError ? commitResult.Errors : Result.Success;

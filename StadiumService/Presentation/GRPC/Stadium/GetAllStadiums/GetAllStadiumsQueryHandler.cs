@@ -20,7 +20,9 @@ public class GetAllStadiumsQueryHandler(
             ? _db.Stadiums
             : _db.Stadiums.Where(s => s.ClosedOn == null);
 
-        var models = await source.ToListAsync(cancellationToken);
+        var models = await source
+            .Include(s => s.AttributePeriods)
+            .ToListAsync(cancellationToken);
 
         var response = new GetAllStadiumsResponse();
         response.Stadiums.AddRange(models.Select(_translator.Translate));

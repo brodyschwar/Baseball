@@ -10,45 +10,48 @@ namespace StadiumService.Presentation.GRPC.Stadium.Translators;
 
 /// <summary>
 /// Persistence model → proto <see cref="ProtoStadium"/> message. Includes external IDs.
-/// The caller must ensure ExternalIds are loaded (eager-loaded via Include).
+/// The caller must ensure ExternalIds and AttributePeriods are loaded (eager-loaded via Include).
+/// Physical attributes are sourced from the currently-open attribute period.
 /// </summary>
 public sealed class StadiumTranslator : ITranslator<StadiumPersistenceModel, ProtoStadium>
 {
     public ProtoStadium Translate(StadiumPersistenceModel source)
     {
+        var current = source.AttributePeriods.Single(p => p.EffectiveTo == null);
+
         FieldDimensions? dimensions = null;
-        if (source.DimensionsLeftField is not null
-            && source.DimensionsCenter is not null
-            && source.DimensionsRightField is not null)
+        if (current.DimensionsLeftField is not null
+            && current.DimensionsCenter is not null
+            && current.DimensionsRightField is not null)
         {
             dimensions = new FieldDimensions
             {
-                LeftField   = source.DimensionsLeftField.Value,
-                Center      = source.DimensionsCenter.Value,
-                RightField  = source.DimensionsRightField.Value,
-                LeftCenter  = source.DimensionsLeftCenter ?? 0,
-                RightCenter = source.DimensionsRightCenter ?? 0,
+                LeftField   = current.DimensionsLeftField.Value,
+                Center      = current.DimensionsCenter.Value,
+                RightField  = current.DimensionsRightField.Value,
+                LeftCenter  = current.DimensionsLeftCenter ?? 0,
+                RightCenter = current.DimensionsRightCenter ?? 0,
             };
         }
 
         var proto = new ProtoStadium
         {
-            StadiumId       = source.Id.ToString(),
-            Name            = source.Name,
-            Location        = new Location
+            StadiumId      = source.Id.ToString(),
+            Name           = source.Name,
+            Location       = new Location
             {
                 City    = source.LocationCity,
                 State   = source.LocationState ?? string.Empty,
                 Country = source.LocationCountry
             },
-            OpenedOn        = source.OpenedOn.ToProtoDate(),
-            ClosedOn        = source.ClosedOn?.ToProtoDate(),
-            Type            = ((DomainEnums.StadiumType)source.Type).ToProto(),
-            Orientation     = ((DomainEnums.StadiumOrientation)source.Orientation).ToProto(),
-            PlayingSurface  = ((DomainEnums.PlayingSurfaceType)source.PlayingSurface).ToProto(),
-            Elevation       = source.Elevation,
-            Capacity        = source.Capacity,
-            Dimensions      = dimensions,
+            OpenedOn       = source.OpenedOn.ToProtoDate(),
+            ClosedOn       = source.ClosedOn?.ToProtoDate(),
+            Type           = ((DomainEnums.RoofType)current.RoofType).ToProto(),
+            Orientation    = ((DomainEnums.StadiumOrientation)source.Orientation).ToProto(),
+            PlayingSurface = ((DomainEnums.PlayingSurfaceType)current.PlayingSurface).ToProto(),
+            Elevation      = source.Elevation,
+            Capacity       = current.Capacity,
+            Dimensions     = dimensions,
         };
 
         proto.ExternalIds.AddRange(source.ExternalIds.Select(e => new ProtoExternalId

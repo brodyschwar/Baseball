@@ -33,11 +33,28 @@ public class StadiumMapperTests
             Assert.That(model.LocationCountry, Is.EqualTo(stadium.Location.Country));
             Assert.That(model.OpenedOn,        Is.EqualTo(stadium.OpenedOn));
             Assert.That(model.ClosedOn,        Is.EqualTo(stadium.ClosedOn));
-            Assert.That(model.Type,            Is.EqualTo((int)stadium.Type));
             Assert.That(model.Orientation,     Is.EqualTo((int)stadium.Orientation));
-            Assert.That(model.PlayingSurface,  Is.EqualTo((int)stadium.PlayingSurface));
             Assert.That(model.Elevation,       Is.EqualTo(stadium.Elevation));
-            Assert.That(model.Capacity,        Is.EqualTo(stadium.Capacity));
+        });
+    }
+
+    [Test]
+    public void Map_ShouldMapCurrentAttributePeriod()
+    {
+        var stadium = StadiumBuilder.Fenway();
+        var model   = new StadiumPersistenceModel();
+
+        _sut.Map(stadium, model);
+
+        Assert.That(model.AttributePeriods, Has.Count.EqualTo(1));
+        var period = model.AttributePeriods[0];
+        Assert.Multiple(() =>
+        {
+            Assert.That(period.RoofType,       Is.EqualTo((int)stadium.RoofType));
+            Assert.That(period.PlayingSurface,  Is.EqualTo((int)stadium.PlayingSurface));
+            Assert.That(period.Capacity,        Is.EqualTo(stadium.Capacity));
+            Assert.That(period.EffectiveFrom,   Is.EqualTo(stadium.OpenedOn));
+            Assert.That(period.EffectiveTo,     Is.Null);
         });
     }
 
@@ -49,13 +66,14 @@ public class StadiumMapperTests
 
         _sut.Map(stadium, model);
 
+        var period = model.AttributePeriods.Single(p => p.EffectiveTo == null);
         Assert.Multiple(() =>
         {
-            Assert.That(model.DimensionsLeftField,   Is.EqualTo(stadium.Dimensions!.LeftField));
-            Assert.That(model.DimensionsCenter,      Is.EqualTo(stadium.Dimensions!.Center));
-            Assert.That(model.DimensionsRightField,  Is.EqualTo(stadium.Dimensions!.RightField));
-            Assert.That(model.DimensionsLeftCenter,  Is.EqualTo(stadium.Dimensions!.LeftCenter));
-            Assert.That(model.DimensionsRightCenter, Is.EqualTo(stadium.Dimensions!.RightCenter));
+            Assert.That(period.DimensionsLeftField,   Is.EqualTo(stadium.Dimensions!.LeftField));
+            Assert.That(period.DimensionsCenter,      Is.EqualTo(stadium.Dimensions!.Center));
+            Assert.That(period.DimensionsRightField,  Is.EqualTo(stadium.Dimensions!.RightField));
+            Assert.That(period.DimensionsLeftCenter,  Is.EqualTo(stadium.Dimensions!.LeftCenter));
+            Assert.That(period.DimensionsRightCenter, Is.EqualTo(stadium.Dimensions!.RightCenter));
         });
     }
 
@@ -67,13 +85,14 @@ public class StadiumMapperTests
 
         _sut.Map(stadium, model);
 
+        var period = model.AttributePeriods.Single(p => p.EffectiveTo == null);
         Assert.Multiple(() =>
         {
-            Assert.That(model.DimensionsLeftField,   Is.Null);
-            Assert.That(model.DimensionsLeftCenter,  Is.Null);
-            Assert.That(model.DimensionsCenter,      Is.Null);
-            Assert.That(model.DimensionsRightCenter, Is.Null);
-            Assert.That(model.DimensionsRightField,  Is.Null);
+            Assert.That(period.DimensionsLeftField,   Is.Null);
+            Assert.That(period.DimensionsLeftCenter,  Is.Null);
+            Assert.That(period.DimensionsCenter,      Is.Null);
+            Assert.That(period.DimensionsRightCenter, Is.Null);
+            Assert.That(period.DimensionsRightField,  Is.Null);
         });
     }
 
@@ -162,5 +181,34 @@ public class StadiumMapperTests
         _sut.Map(stadium, model);
 
         Assert.That(model.ClosedOn, Is.Null);
+    }
+
+    [Test]
+    public void Map_ShouldUpdateExistingPeriodEffectiveTo_WhenPeriodIsClosed()
+    {
+        var stadium    = StadiumBuilder.Fenway();
+        var periodId   = stadium.AttributePeriods[0].Id.Value;
+        var model      = new StadiumPersistenceModel();
+
+        // Prime the model with the initial period from a first Map call.
+        _sut.Map(stadium, model);
+
+        // Record an attribute change — closes current period and opens a new one.
+        stadium.RecordAttributeChange(
+            stadium.OpenedOn.AddYears(10),
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity: null,
+            dimensions: null);
+
+        _sut.Map(stadium, model);
+
+        // The original period must now have EffectiveTo set.
+        var closedPeriod = model.AttributePeriods.Single(p => p.Id == periodId);
+        Assert.That(closedPeriod.EffectiveTo, Is.Not.Null);
+
+        // And a new open period must exist.
+        Assert.That(model.AttributePeriods.Count(p => p.EffectiveTo == null), Is.EqualTo(1));
+        Assert.That(model.AttributePeriods, Has.Count.EqualTo(2));
     }
 }

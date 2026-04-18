@@ -30,6 +30,10 @@ internal sealed class StadiumOutboxRouteRegistry : IOutboxRouteRegistry
                 TopicNames.Ref.Stadiums,
                 e => PartitionKeys.ForAggregate(e.StadiumId)),
 
+            [Key<DomainEvent.StadiumAttributesPeriodOpened>()] = new OutboxRoute<Contract.StadiumAttributesPeriodOpened>(
+                TopicNames.Ref.Stadiums,
+                e => PartitionKeys.ForAggregate(e.StadiumId)),
+
             [Key<DomainEvent.StadiumClosed>()] = new OutboxRoute<Contract.StadiumClosed>(
                 TopicNames.Ref.Stadiums,
                 e => PartitionKeys.ForAggregate(e.StadiumId)),

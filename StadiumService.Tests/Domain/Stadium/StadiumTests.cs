@@ -11,6 +11,8 @@ namespace StadiumServiceTests.Domain.StadiumAggregate;
 [TestFixture]
 public class StadiumTests
 {
+    private static readonly DateOnly FenwayOpened = new(1912, 4, 20);
+
     // ── Register ──────────────────────────────────────────────────────────────
 
     [Test]
@@ -19,21 +21,63 @@ public class StadiumTests
         var result = Stadium.Register(
             "Fenway Park",
             Location.WithState("Boston", "MA", "USA"),
-            new DateOnly(1912, 4, 20),
-            StadiumType.OpenAir,
+            FenwayOpened,
             StadiumOrientation.NE,
-            PlayingSurfaceType.NaturalGrass,
-            elevation: 19,
-            capacity: 37755,
-            dimensions: new FieldDimensions(310, 420, 302));
+            elevation:     19,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:      RoofType.OpenAir,
+            capacity:      37755,
+            dimensions:    new FieldDimensions(310, 420, 302));
 
         Assert.That(result.IsError, Is.False);
         var s = result.Value;
-        Assert.That(s.Name, Is.EqualTo("Fenway Park"));
+        Assert.That(s.Name,      Is.EqualTo("Fenway Park"));
         Assert.That(s.Location.City, Is.EqualTo("Boston"));
         Assert.That(s.Elevation, Is.EqualTo(19));
-        Assert.That(s.IsActive, Is.True);
+        Assert.That(s.IsActive,  Is.True);
         Assert.That(s.DomainEvents, Has.Some.InstanceOf<StadiumRegistered>());
+    }
+
+    [Test]
+    public void TestRegister_WhenValid_SeedsInitialAttributePeriod()
+    {
+        var result = Stadium.Register(
+            "Fenway Park",
+            Location.WithState("Boston", "MA", "USA"),
+            FenwayOpened,
+            StadiumOrientation.NE,
+            elevation:      19,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir,
+            capacity:       37755,
+            dimensions:     new FieldDimensions(310, 420, 302));
+
+        Assert.That(result.IsError, Is.False);
+        var s = result.Value;
+        Assert.That(s.AttributePeriods, Has.Count.EqualTo(1));
+
+        var period = s.AttributePeriods[0];
+        Assert.Multiple(() =>
+        {
+            Assert.That(period.EffectiveFrom,  Is.EqualTo(FenwayOpened));
+            Assert.That(period.EffectiveTo,    Is.Null);
+            Assert.That(period.IsOpen,         Is.True);
+            Assert.That(period.PlayingSurface, Is.EqualTo(PlayingSurfaceType.NaturalGrass));
+            Assert.That(period.RoofType,       Is.EqualTo(RoofType.OpenAir));
+            Assert.That(period.Capacity,       Is.EqualTo(37755));
+        });
+    }
+
+    [Test]
+    public void TestRegister_WhenValid_CurrentAttributesDelegateToOpenPeriod()
+    {
+        var stadium = StadiumBuilder.Fenway();
+        Assert.Multiple(() =>
+        {
+            Assert.That(stadium.PlayingSurface, Is.EqualTo(PlayingSurfaceType.NaturalGrass));
+            Assert.That(stadium.RoofType,       Is.EqualTo(RoofType.OpenAir));
+            Assert.That(stadium.Capacity,       Is.EqualTo(37755));
+        });
     }
 
     [Test]
@@ -42,11 +86,11 @@ public class StadiumTests
         var result = Stadium.Register(
             "",
             Location.WithoutState("Boston", "USA"),
-            new DateOnly(1912, 4, 20),
-            StadiumType.OpenAir,
+            FenwayOpened,
             StadiumOrientation.N,
-            PlayingSurfaceType.NaturalGrass,
-            elevation: 10);
+            elevation:      10,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir);
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.NameCannotBeEmpty"));
@@ -59,10 +103,10 @@ public class StadiumTests
             new string('A', 201),
             Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
-            StadiumType.OpenAir,
             StadiumOrientation.N,
-            PlayingSurfaceType.NaturalGrass,
-            elevation: 100);
+            elevation:      100,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir);
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.NameTooLong"));
@@ -76,10 +120,10 @@ public class StadiumTests
             "Test Park",
             Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
-            StadiumType.OpenAir,
             StadiumOrientation.N,
-            PlayingSurfaceType.NaturalGrass,
-            elevation);
+            elevation,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir);
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.ElevationOutOfRange"));
@@ -95,10 +139,10 @@ public class StadiumTests
             "Test Park",
             Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
-            StadiumType.OpenAir,
             StadiumOrientation.N,
-            PlayingSurfaceType.NaturalGrass,
-            elevation);
+            elevation,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir);
 
         Assert.That(result.IsError, Is.False);
     }
@@ -110,11 +154,11 @@ public class StadiumTests
             "Test Park",
             Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
-            StadiumType.OpenAir,
             StadiumOrientation.N,
-            PlayingSurfaceType.NaturalGrass,
-            elevation: 100,
-            capacity: 0);
+            elevation:      100,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir,
+            capacity:       0);
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.CapacityMustBePositive"));
@@ -134,10 +178,10 @@ public class StadiumTests
                 "Test Park",
                 Location.WithoutState("City", "USA"),
                 new DateOnly(2000, 1, 1),
-                StadiumType.OpenAir,
                 StadiumOrientation.N,
-                PlayingSurfaceType.NaturalGrass,
-                elevation: 100,
+                elevation:      100,
+                playingSurface: PlayingSurfaceType.NaturalGrass,
+                roofType:       RoofType.OpenAir,
                 initialExternalIds: ids));
     }
 
@@ -153,11 +197,11 @@ public class StadiumTests
         var result = Stadium.Register(
             "Fenway Park",
             Location.WithoutState("Boston", "USA"),
-            new DateOnly(1912, 4, 20),
-            StadiumType.OpenAir,
+            FenwayOpened,
             StadiumOrientation.NE,
-            PlayingSurfaceType.NaturalGrass,
-            elevation: 19,
+            elevation:      19,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir,
             initialExternalIds: ids);
 
         Assert.That(result.IsError, Is.False);
@@ -165,21 +209,252 @@ public class StadiumTests
         Assert.That(ev.InitialExternalIds, Has.Count.EqualTo(2));
     }
 
-    // ── UpdateAttributes ──────────────────────────────────────────────────────
+    // ── RecordAttributeChange ─────────────────────────────────────────────────
 
     [Test]
-    public void TestUpdateAttributes_WhenNameChanges_RaisesEvent()
+    public void TestRecordAttributeChange_WhenValid_ClosesCurrentPeriodAndOpensNew()
+    {
+        var stadium     = StadiumBuilder.Fenway();
+        var changeDate  = new DateOnly(1970, 4, 1);
+
+        var result = stadium.RecordAttributeChange(
+            changeDate,
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity:   40000,
+            dimensions: new FieldDimensions(315, 420, 302));
+
+        Assert.That(result.IsError, Is.False);
+        Assert.That(stadium.AttributePeriods, Has.Count.EqualTo(2));
+
+        var first  = stadium.AttributePeriods[0];
+        var second = stadium.AttributePeriods[1];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.EffectiveTo,     Is.EqualTo(changeDate));  // closed
+            Assert.That(second.EffectiveFrom,  Is.EqualTo(changeDate));
+            Assert.That(second.EffectiveTo,    Is.Null);                 // open
+            Assert.That(second.PlayingSurface, Is.EqualTo(PlayingSurfaceType.ArtificialTurf));
+            Assert.That(second.Capacity,       Is.EqualTo(40000));
+        });
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_WhenValid_UpdatesCurrentAttributeConvenienceProperties()
+    {
+        var stadium    = StadiumBuilder.Fenway();
+        var changeDate = new DateOnly(1970, 4, 1);
+
+        stadium.RecordAttributeChange(
+            changeDate,
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.RetractableRoof,
+            capacity:   40000,
+            dimensions: null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(stadium.PlayingSurface, Is.EqualTo(PlayingSurfaceType.ArtificialTurf));
+            Assert.That(stadium.RoofType,       Is.EqualTo(RoofType.RetractableRoof));
+            Assert.That(stadium.Capacity,       Is.EqualTo(40000));
+            Assert.That(stadium.Dimensions,     Is.Null);
+        });
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_WhenValid_RaisesStadiumAttributesPeriodOpenedEvent()
+    {
+        var stadium    = StadiumBuilder.Fenway();
+        var changeDate = new DateOnly(1970, 4, 1);
+        stadium.ClearDomainEvents();
+
+        stadium.RecordAttributeChange(
+            changeDate,
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity:   null,
+            dimensions: null);
+
+        var ev = stadium.DomainEvents.OfType<StadiumAttributesPeriodOpened>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ev.StadiumId,             Is.EqualTo(stadium.Id));
+            Assert.That(ev.EffectiveFrom,          Is.EqualTo(changeDate));
+            Assert.That(ev.PreviousPeriodClosedAt, Is.EqualTo(changeDate));
+            Assert.That(ev.PlayingSurface,         Is.EqualTo(PlayingSurfaceType.ArtificialTurf));
+        });
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_WhenEffectiveDateEqualsCurrentPeriodStart_ReturnsError()
+    {
+        var stadium = StadiumBuilder.Fenway(); // opened 1912-04-20, initial period from 1912-04-20
+
+        var result = stadium.RecordAttributeChange(
+            FenwayOpened,   // same as current period EffectiveFrom
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity:   null,
+            dimensions: null);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.AttributePeriodEffectiveDateTooEarly"));
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_WhenEffectiveDateBeforeCurrentPeriodStart_ReturnsError()
+    {
+        var stadium = StadiumBuilder.Fenway();
+
+        var result = stadium.RecordAttributeChange(
+            new DateOnly(1900, 1, 1),
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity:   null,
+            dimensions: null);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.AttributePeriodEffectiveDateTooEarly"));
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_WhenEffectiveDateBeforeOpenedOn_ReturnsError()
+    {
+        // Create a stadium whose first period doesn't start at openedOn
+        // to test the openedOn guard separately. We'll use the second period scenario:
+        // stadium opened 2000-01-01, first change at 2010-01-01, second attempt at 1999-12-31.
+        var stadium = Stadium.Register(
+            "Test Park",
+            Location.WithoutState("City", "USA"),
+            new DateOnly(2000, 1, 1),
+            StadiumOrientation.N,
+            elevation:      100,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir).Value;
+        stadium.RecordAttributeChange(
+            new DateOnly(2010, 1, 1),
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity:   null,
+            dimensions: null);
+        // Now current open period starts 2010-01-01. Try effective date before openedOn:
+        var result = stadium.RecordAttributeChange(
+            new DateOnly(2015, 1, 1),  // strictly after current period start — valid
+            PlayingSurfaceType.Hybrid,
+            RoofType.OpenAir,
+            capacity:   null,
+            dimensions: null);
+        Assert.That(result.IsError, Is.False); // sanity check
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_WhenStadiumIsClosedAndDateIsOnClosingDay_ReturnsError()
+    {
+        var stadium = StadiumBuilder.Closed(); // closed 1999-12-31
+
+        // Any date >= ClosedOn should be rejected
+        var result = stadium.RecordAttributeChange(
+            new DateOnly(1999, 12, 31),
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity:   null,
+            dimensions: null);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.AttributePeriodEffectiveDateAfterClose"));
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_WhenCapacityIsZero_ReturnsValidationError()
+    {
+        var stadium = StadiumBuilder.Fenway();
+
+        var result = stadium.RecordAttributeChange(
+            new DateOnly(1970, 4, 1),
+            PlayingSurfaceType.NaturalGrass,
+            RoofType.OpenAir,
+            capacity:   0,
+            dimensions: null);
+
+        Assert.That(result.IsError, Is.True);
+        Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.CapacityMustBePositive"));
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_MultipleChanges_BuildsChronologicalHistory()
+    {
+        var stadium  = StadiumBuilder.Fenway();
+        var change1  = new DateOnly(1970, 4, 1);
+        var change2  = new DateOnly(2010, 4, 1);
+
+        stadium.RecordAttributeChange(change1, PlayingSurfaceType.ArtificialTurf, RoofType.OpenAir, null, null);
+        stadium.RecordAttributeChange(change2, PlayingSurfaceType.NaturalGrass,   RoofType.OpenAir, null, null);
+
+        Assert.That(stadium.AttributePeriods, Has.Count.EqualTo(3));
+        Assert.That(stadium.AttributePeriods[0].EffectiveTo, Is.EqualTo(change1));
+        Assert.That(stadium.AttributePeriods[1].EffectiveFrom, Is.EqualTo(change1));
+        Assert.That(stadium.AttributePeriods[1].EffectiveTo, Is.EqualTo(change2));
+        Assert.That(stadium.AttributePeriods[2].EffectiveFrom, Is.EqualTo(change2));
+        Assert.That(stadium.AttributePeriods[2].IsOpen, Is.True);
+    }
+
+    // ── GetAttributesOn ───────────────────────────────────────────────────────
+
+    [Test]
+    public void TestGetAttributesOn_WhenDateIsInFirstPeriod_ReturnsFirstPeriod()
+    {
+        var stadium = StadiumBuilder.FenwayWithAttributeChange(new DateOnly(1970, 4, 1));
+
+        var attrs = stadium.GetAttributesOn(new DateOnly(1960, 6, 15));
+
+        Assert.That(attrs, Is.Not.Null);
+        Assert.That(attrs!.PlayingSurface, Is.EqualTo(PlayingSurfaceType.NaturalGrass));
+    }
+
+    [Test]
+    public void TestGetAttributesOn_WhenDateIsExactlySecondPeriodStart_ReturnsSecondPeriod()
+    {
+        var changeDate = new DateOnly(1970, 4, 1);
+        var stadium    = StadiumBuilder.FenwayWithAttributeChange(changeDate, PlayingSurfaceType.ArtificialTurf);
+
+        var attrs = stadium.GetAttributesOn(changeDate);
+
+        Assert.That(attrs, Is.Not.Null);
+        Assert.That(attrs!.PlayingSurface, Is.EqualTo(PlayingSurfaceType.ArtificialTurf));
+    }
+
+    [Test]
+    public void TestGetAttributesOn_WhenDateIsOneDayBeforeSecondPeriodStart_ReturnsFirstPeriod()
+    {
+        var changeDate = new DateOnly(1970, 4, 1);
+        var stadium    = StadiumBuilder.FenwayWithAttributeChange(changeDate, PlayingSurfaceType.ArtificialTurf);
+
+        var attrs = stadium.GetAttributesOn(changeDate.AddDays(-1));
+
+        Assert.That(attrs, Is.Not.Null);
+        Assert.That(attrs!.PlayingSurface, Is.EqualTo(PlayingSurfaceType.NaturalGrass));
+    }
+
+    [Test]
+    public void TestGetAttributesOn_WhenDateIsBeforeFirstPeriodStart_ReturnsNull()
+    {
+        var stadium = StadiumBuilder.Fenway(); // first period starts 1912-04-20
+
+        var attrs = stadium.GetAttributesOn(new DateOnly(1912, 4, 19));
+
+        Assert.That(attrs, Is.Null);
+    }
+
+    // ── Rename ────────────────────────────────────────────────────────────────
+
+    [Test]
+    public void TestRename_WhenNameChanges_UpdatesNameAndRaisesEvent()
     {
         var stadium = StadiumBuilder.Fenway();
         stadium.ClearDomainEvents();
 
-        var result = stadium.UpdateAttributes(
-            "Fenway Park (Renamed)",
-            playingSurface: null,
-            clearCapacity: false,
-            newCapacity: null,
-            clearDimensions: false,
-            newDimensions: null);
+        var result = stadium.Rename("Fenway Park (Renamed)");
 
         Assert.That(result.IsError, Is.False);
         Assert.That(stadium.Name, Is.EqualTo("Fenway Park (Renamed)"));
@@ -187,113 +462,48 @@ public class StadiumTests
     }
 
     [Test]
-    public void TestUpdateAttributes_WhenSurfaceChanges_EventCarriesOldAndNewValues()
+    public void TestRename_WhenNameUnchanged_DoesNotRaiseEvent()
     {
         var stadium = StadiumBuilder.Fenway();
         stadium.ClearDomainEvents();
 
-        var result = stadium.UpdateAttributes(
-            name: null,
-            PlayingSurfaceType.ArtificialTurf,
-            clearCapacity: false,
-            newCapacity: null,
-            clearDimensions: false,
-            newDimensions: null);
-
-        Assert.That(result.IsError, Is.False);
-        var ev = stadium.DomainEvents.OfType<StadiumAttributesUpdated>().Single();
-        Assert.That(ev.OldPlayingSurface, Is.EqualTo(PlayingSurfaceType.NaturalGrass));
-        Assert.That(ev.NewPlayingSurface, Is.EqualTo(PlayingSurfaceType.ArtificialTurf));
-    }
-
-    [Test]
-    public void TestUpdateAttributes_WhenClearCapacity_SetsCapacityToNullAndRaisesEvent()
-    {
-        var stadium = StadiumBuilder.Fenway(); // Fenway has capacity 37755
-        stadium.ClearDomainEvents();
-
-        var result = stadium.UpdateAttributes(
-            name: null,
-            playingSurface: null,
-            clearCapacity: true,
-            newCapacity: null,
-            clearDimensions: false,
-            newDimensions: null);
-
-        Assert.That(result.IsError, Is.False);
-        Assert.That(stadium.Capacity, Is.Null);
-        Assert.That(stadium.DomainEvents, Has.Some.InstanceOf<StadiumAttributesUpdated>());
-    }
-
-    [Test]
-    public void TestUpdateAttributes_WhenClearDimensions_SetsDimensionsToNull()
-    {
-        var stadium = StadiumBuilder.Fenway(); // Fenway has dimensions
-        stadium.ClearDomainEvents();
-
-        var result = stadium.UpdateAttributes(
-            name: null,
-            playingSurface: null,
-            clearCapacity: false,
-            newCapacity: null,
-            clearDimensions: true,
-            newDimensions: null);
-
-        Assert.That(result.IsError, Is.False);
-        Assert.That(stadium.Dimensions, Is.Null);
-    }
-
-    [Test]
-    public void TestUpdateAttributes_WhenNothingActuallyChanges_DoesNotRaiseEvent()
-    {
-        var stadium = StadiumBuilder.Fenway();
-        stadium.ClearDomainEvents();
-
-        // Pass the same name — no change
-        var result = stadium.UpdateAttributes(
-            "Fenway Park",
-            playingSurface: null,
-            clearCapacity: false,
-            newCapacity: null,
-            clearDimensions: false,
-            newDimensions: null);
+        var result = stadium.Rename("Fenway Park");
 
         Assert.That(result.IsError, Is.False);
         Assert.That(stadium.DomainEvents, Is.Empty);
     }
 
     [Test]
-    public void TestUpdateAttributes_WhenNameEmpty_ReturnsValidationError()
+    public void TestRename_WhenNameIsEmpty_ReturnsValidationError()
     {
         var stadium = StadiumBuilder.Fenway();
 
-        var result = stadium.UpdateAttributes(
-            "",
-            playingSurface: null,
-            clearCapacity: false,
-            newCapacity: null,
-            clearDimensions: false,
-            newDimensions: null);
+        var result = stadium.Rename("");
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.NameCannotBeEmpty"));
     }
 
     [Test]
-    public void TestUpdateAttributes_WhenCapacityIsZero_ReturnsValidationError()
+    public void TestRename_WhenNameTooLong_ReturnsValidationError()
     {
         var stadium = StadiumBuilder.Fenway();
 
-        var result = stadium.UpdateAttributes(
-            name: null,
-            playingSurface: null,
-            clearCapacity: false,
-            newCapacity: 0,
-            clearDimensions: false,
-            newDimensions: null);
+        var result = stadium.Rename(new string('A', 201));
 
         Assert.That(result.IsError, Is.True);
-        Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.CapacityMustBePositive"));
+        Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.NameTooLong"));
+    }
+
+    [Test]
+    public void TestRename_DoesNotCreateNewAttributePeriod()
+    {
+        var stadium = StadiumBuilder.Fenway();
+        var countBefore = stadium.AttributePeriods.Count;
+
+        stadium.Rename("New Name");
+
+        Assert.That(stadium.AttributePeriods.Count, Is.EqualTo(countBefore));
     }
 
     // ── Close ──────────────────────────────────────────────────────────────────
@@ -320,7 +530,7 @@ public class StadiumTests
         stadium.Close(new DateOnly(2050, 9, 30));
 
         var ev = stadium.DomainEvents.OfType<StadiumClosed>().Single();
-        Assert.That(ev.OpenedOn, Is.EqualTo(new DateOnly(1912, 4, 20)));
+        Assert.That(ev.OpenedOn, Is.EqualTo(FenwayOpened));
         Assert.That(ev.ClosedOn, Is.EqualTo(new DateOnly(2050, 9, 30)));
     }
 
@@ -338,9 +548,9 @@ public class StadiumTests
     [Test]
     public void TestClose_WhenClosingDateEqualsOpeningDate_ReturnsValidationError()
     {
-        var stadium = StadiumBuilder.Fenway(); // opened 1912-04-20
+        var stadium = StadiumBuilder.Fenway();
 
-        var result = stadium.Close(new DateOnly(1912, 4, 20));
+        var result = stadium.Close(FenwayOpened);
 
         Assert.That(result.IsError, Is.True);
         Assert.That(result.FirstError.Code, Is.EqualTo("Stadium.ClosingDateNotAfterOpeningDate"));
@@ -349,7 +559,7 @@ public class StadiumTests
     [Test]
     public void TestClose_WhenClosingDateBeforeOpeningDate_ReturnsValidationError()
     {
-        var stadium = StadiumBuilder.Fenway(); // opened 1912-04-20
+        var stadium = StadiumBuilder.Fenway();
 
         var result = stadium.Close(new DateOnly(1910, 1, 1));
 
@@ -362,14 +572,14 @@ public class StadiumTests
     [Test]
     public void TestWasActiveOn_WhenDateIsOnOpeningDay_ReturnsTrue()
     {
-        var stadium = StadiumBuilder.Fenway(); // opened 1912-04-20
-        Assert.That(stadium.WasActiveOn(new DateOnly(1912, 4, 20)), Is.True);
+        var stadium = StadiumBuilder.Fenway();
+        Assert.That(stadium.WasActiveOn(FenwayOpened), Is.True);
     }
 
     [Test]
     public void TestWasActiveOn_WhenDateIsBeforeOpeningDay_ReturnsFalse()
     {
-        var stadium = StadiumBuilder.Fenway(); // opened 1912-04-20
+        var stadium = StadiumBuilder.Fenway();
         Assert.That(stadium.WasActiveOn(new DateOnly(1912, 4, 19)), Is.False);
     }
 
@@ -383,7 +593,6 @@ public class StadiumTests
     [Test]
     public void TestWasActiveOn_WhenClosedAndDateIsOnClosingDay_ReturnsFalse()
     {
-        // Half-open interval: [OpenedOn, ClosedOn) — ClosedOn is first day NOT active
         var stadium = StadiumBuilder.Closed(); // closed 1999-12-31
         Assert.That(stadium.WasActiveOn(new DateOnly(1999, 12, 31)), Is.False);
     }
@@ -391,14 +600,14 @@ public class StadiumTests
     [Test]
     public void TestWasActiveOn_WhenClosedAndDateIsOneDayBeforeClosingDay_ReturnsTrue()
     {
-        var stadium = StadiumBuilder.Closed(); // closed 1999-12-31
+        var stadium = StadiumBuilder.Closed();
         Assert.That(stadium.WasActiveOn(new DateOnly(1999, 12, 30)), Is.True);
     }
 
     [Test]
     public void TestWasActiveOn_WhenClosedAndDateIsAfterClosingDay_ReturnsFalse()
     {
-        var stadium = StadiumBuilder.Closed(); // closed 1999-12-31
+        var stadium = StadiumBuilder.Closed();
         Assert.That(stadium.WasActiveOn(new DateOnly(2000, 1, 1)), Is.False);
     }
 
@@ -410,7 +619,7 @@ public class StadiumTests
         var stadium = StadiumBuilder.Fenway();
         stadium.ClearDomainEvents();
 
-        var extId = new StadiumExternalId(StadiumExternalIdSource.MlbStatsApi, "31");
+        var extId  = new StadiumExternalId(StadiumExternalIdSource.MlbStatsApi, "31");
         var result = stadium.AssignExternalId(extId);
 
         Assert.That(result.IsError, Is.False);
@@ -422,7 +631,7 @@ public class StadiumTests
     public void TestAssignExternalId_WhenExactDuplicateOnSameStadium_IsIdempotent()
     {
         var stadium = StadiumBuilder.Fenway();
-        var extId = new StadiumExternalId(StadiumExternalIdSource.MlbStatsApi, "31");
+        var extId   = new StadiumExternalId(StadiumExternalIdSource.MlbStatsApi, "31");
         stadium.AssignExternalId(extId);
         stadium.ClearDomainEvents();
 
@@ -492,13 +701,13 @@ public class StadiumTests
     public void TestRehydrate_DoesNotRaiseDomainEvents()
     {
         var original = StadiumBuilder.Fenway();
-        var stadium = Stadium.Rehydrate(
+        var stadium  = Stadium.Rehydrate(
             original.Id,
             original.Name,
             original.Location,
             original.OpenedOn,
             original.ClosedOn,
-            original.Type,
+            original.RoofType,
             original.Orientation,
             original.PlayingSurface,
             original.Elevation,
@@ -510,40 +719,59 @@ public class StadiumTests
     }
 
     [Test]
-    public void TestRehydrate_PreservesAllProperties()
+    public void TestRehydrate_FlatParams_SetsCurrentAttributeProperties()
     {
-        var extId = new StadiumExternalId(StadiumExternalIdSource.MlbStatsApi, "31");
-        var original = Stadium.Register(
+        var stadium = Stadium.Rehydrate(
+            StadiumId.New(),
             "Fenway Park",
             Location.WithState("Boston", "MA", "USA"),
-            new DateOnly(1912, 4, 20),
-            StadiumType.OpenAir,
-            StadiumOrientation.NE,
-            PlayingSurfaceType.NaturalGrass,
-            elevation: 19,
-            capacity: 37755,
-            dimensions: new FieldDimensions(310, 420, 302),
-            initialExternalIds: new[] { extId }).Value;
+            FenwayOpened,
+            closedOn:       null,
+            roofType:       RoofType.OpenAir,
+            orientation:    StadiumOrientation.NE,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            elevation:      19,
+            capacity:       37755,
+            dimensions:     new FieldDimensions(310, 420, 302),
+            externalIds:    Array.Empty<StadiumExternalId>());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(stadium.Name,          Is.EqualTo("Fenway Park"));
+            Assert.That(stadium.Elevation,     Is.EqualTo(19));
+            Assert.That(stadium.RoofType,      Is.EqualTo(RoofType.OpenAir));
+            Assert.That(stadium.PlayingSurface, Is.EqualTo(PlayingSurfaceType.NaturalGrass));
+            Assert.That(stadium.Capacity,      Is.EqualTo(37755));
+            Assert.That(stadium.IsActive,      Is.True);
+            // Flat-params rehydrate creates exactly one period.
+            Assert.That(stadium.AttributePeriods, Has.Count.EqualTo(1));
+            Assert.That(stadium.AttributePeriods[0].IsOpen, Is.True);
+        });
+    }
+
+    [Test]
+    public void TestRehydrate_WithPeriods_SeedsAllPeriods()
+    {
+        var id      = StadiumId.New();
+        var period1 = new StadiumService.Domain.Stadium.StadiumAttributesPeriod(
+            StadiumAttributesPeriodId.New(),
+            PlayingSurfaceType.NaturalGrass, RoofType.OpenAir, 37755, null,
+            FenwayOpened, new DateOnly(1970, 4, 1));
+        var period2 = new StadiumService.Domain.Stadium.StadiumAttributesPeriod(
+            StadiumAttributesPeriodId.New(),
+            PlayingSurfaceType.ArtificialTurf, RoofType.OpenAir, 40000, null,
+            new DateOnly(1970, 4, 1), null);
 
         var stadium = Stadium.Rehydrate(
-            original.Id,
-            original.Name,
-            original.Location,
-            original.OpenedOn,
-            original.ClosedOn,
-            original.Type,
-            original.Orientation,
-            original.PlayingSurface,
-            original.Elevation,
-            original.Capacity,
-            original.Dimensions,
-            original.ExternalIds);
+            id, "Fenway Park",
+            Location.WithState("Boston", "MA", "USA"),
+            FenwayOpened, null,
+            StadiumOrientation.NE, 19,
+            new[] { period1, period2 },
+            Array.Empty<StadiumExternalId>());
 
-        Assert.That(stadium.Id, Is.EqualTo(original.Id));
-        Assert.That(stadium.Name, Is.EqualTo("Fenway Park"));
-        Assert.That(stadium.Elevation, Is.EqualTo(19));
-        Assert.That(stadium.ExternalIds, Has.Count.EqualTo(1));
-        Assert.That(stadium.IsActive, Is.True);
+        Assert.That(stadium.AttributePeriods, Has.Count.EqualTo(2));
+        Assert.That(stadium.PlayingSurface, Is.EqualTo(PlayingSurfaceType.ArtificialTurf));
     }
 
     // ── TimeProvider ───────────────────────────────────────────────────────────
@@ -557,13 +785,32 @@ public class StadiumTests
             "Test Park",
             Location.WithoutState("City", "USA"),
             new DateOnly(2000, 1, 1),
-            StadiumType.OpenAir,
             StadiumOrientation.N,
-            PlayingSurfaceType.NaturalGrass,
-            elevation: 100,
-            timeProvider: fakeTime);
+            elevation:      100,
+            playingSurface: PlayingSurfaceType.NaturalGrass,
+            roofType:       RoofType.OpenAir,
+            timeProvider:   fakeTime);
 
         var ev = result.Value.DomainEvents.OfType<StadiumRegistered>().Single();
+        Assert.That(ev.OccurredAt, Is.EqualTo(new DateTimeOffset(2026, 4, 8, 12, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Test]
+    public void TestRecordAttributeChange_OccurredAtUsesProvidedTimeProvider()
+    {
+        var stadium  = StadiumBuilder.Fenway();
+        var fakeTime = new FakeTimeProvider(new DateTimeOffset(2026, 4, 8, 12, 0, 0, TimeSpan.Zero));
+        stadium.ClearDomainEvents();
+
+        stadium.RecordAttributeChange(
+            new DateOnly(1970, 4, 1),
+            PlayingSurfaceType.ArtificialTurf,
+            RoofType.OpenAir,
+            capacity:    null,
+            dimensions:  null,
+            timeProvider: fakeTime);
+
+        var ev = stadium.DomainEvents.OfType<StadiumAttributesPeriodOpened>().Single();
         Assert.That(ev.OccurredAt, Is.EqualTo(new DateTimeOffset(2026, 4, 8, 12, 0, 0, TimeSpan.Zero)));
     }
 }

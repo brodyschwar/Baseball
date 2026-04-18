@@ -20,7 +20,7 @@ public sealed class StadiumOutboxEventMapper : IOutboxEventMapper
             Name:               e.Name,
             Location:           ToPayload(e.Location),
             OpenedOn:           e.OpenedOn,
-            Type:               (Contract.StadiumType)(int)e.Type,
+            Type:               (Contract.StadiumType)(int)e.RoofType,
             Orientation:        (Contract.StadiumOrientation)(int)e.Orientation,
             PlayingSurface:     (Contract.PlayingSurfaceType)(int)e.PlayingSurface,
             Elevation:          e.Elevation,
@@ -43,6 +43,17 @@ public sealed class StadiumOutboxEventMapper : IOutboxEventMapper
             OldDimensions:     ToPayload(e.OldDimensions),
             NewDimensions:     ToPayload(e.NewDimensions),
             OccurredAt:        e.OccurredAt),
+
+        StadiumAttributesPeriodOpened e => new Contract.StadiumAttributesPeriodOpened(
+            StadiumId:              e.StadiumId.Value,
+            PeriodId:               e.PeriodId.Value,
+            EffectiveFrom:          e.EffectiveFrom,
+            PreviousPeriodClosedAt: e.PreviousPeriodClosedAt,
+            PlayingSurface:         (Contract.PlayingSurfaceType)(int)e.PlayingSurface,
+            Type:                   (Contract.StadiumType)(int)e.RoofType,
+            Capacity:               e.Capacity,
+            Dimensions:             ToPayload(e.Dimensions),
+            OccurredAt:             e.OccurredAt),
 
         StadiumClosed e => new Contract.StadiumClosed(
             StadiumId:  e.StadiumId.Value,

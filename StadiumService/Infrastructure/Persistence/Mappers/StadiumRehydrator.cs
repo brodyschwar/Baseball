@@ -2,6 +2,7 @@ using ErrorOr;
 using StadiumService.Domain;
 using StadiumService.Domain.Enums;
 using StadiumService.Domain.ValueObjects;
+using StadiumService.Domain.Stadium;
 using StadiumService.Infrastructure.Abstractions.Mapping;
 using StadiumService.Infrastructure.Persistence.PersistenceModels;
 using DomainStadium = StadiumService.Domain.Stadium.Stadium;
@@ -20,34 +21,39 @@ public sealed class StadiumRehydrator : IRehydrator<StadiumPersistenceModel, Dom
             ? Location.WithState(model.LocationCity, model.LocationState, model.LocationCountry)
             : Location.WithoutState(model.LocationCity, model.LocationCountry);
 
-        // Throws DomainException if the required dimension columns are partially null
-        // (data integrity error — should never happen with valid persistence).
-        var dimensions = BuildDimensions(model);
+        var attributePeriods = model.AttributePeriods
+            .OrderBy(p => p.EffectiveFrom)
+            .Select(p => new StadiumAttributesPeriod(
+                StadiumAttributesPeriodId.From(p.Id),
+                (PlayingSurfaceType)p.PlayingSurface,
+                (RoofType)p.RoofType,
+                p.Capacity,
+                BuildDimensions(p),
+                p.EffectiveFrom,
+                p.EffectiveTo))
+            .ToList();
 
         var externalIds = model.ExternalIds
             .Select(e => new StadiumExternalId((StadiumExternalIdSource)e.Source, e.Value))
             .ToList();
 
         return DomainStadium.Rehydrate(
-            id:             StadiumId.FromGuid(model.Id),
-            name:           model.Name,
-            location:       location,
-            openedOn:       model.OpenedOn,
-            closedOn:       model.ClosedOn,
-            type:           (StadiumType)model.Type,
-            orientation:    (StadiumOrientation)model.Orientation,
-            playingSurface: (PlayingSurfaceType)model.PlayingSurface,
-            elevation:      model.Elevation,
-            capacity:       model.Capacity,
-            dimensions:     dimensions,
-            externalIds:    externalIds);
+            id:               StadiumId.FromGuid(model.Id),
+            name:             model.Name,
+            location:         location,
+            openedOn:         model.OpenedOn,
+            closedOn:         model.ClosedOn,
+            orientation:      (StadiumOrientation)model.Orientation,
+            elevation:        model.Elevation,
+            attributePeriods: attributePeriods,
+            externalIds:      externalIds);
     }
 
-    private static FieldDimensions? BuildDimensions(StadiumPersistenceModel model)
+    private static FieldDimensions? BuildDimensions(StadiumAttributesPeriodPersistenceModel p)
     {
-        var lf = model.DimensionsLeftField;
-        var c  = model.DimensionsCenter;
-        var rf = model.DimensionsRightField;
+        var lf = p.DimensionsLeftField;
+        var c  = p.DimensionsCenter;
+        var rf = p.DimensionsRightField;
 
         // All three required columns null → no dimensions recorded (valid state).
         if (lf is null && c is null && rf is null)
@@ -57,7 +63,7 @@ public sealed class StadiumRehydrator : IRehydrator<StadiumPersistenceModel, Dom
         // data integrity error — fail loudly rather than silently constructing a partial value.
         if (lf is null || c is null || rf is null)
             throw new DomainException(
-                $"Stadium {model.Id}: dimensions data is corrupt — " +
+                $"Stadium attribute period {p.Id}: dimensions data is corrupt — " +
                 "dimensions_left_field, dimensions_center, and dimensions_right_field must all " +
                 $"be non-null or all null. Got: left_field={lf}, center={c}, right_field={rf}.");
 
@@ -65,7 +71,7 @@ public sealed class StadiumRehydrator : IRehydrator<StadiumPersistenceModel, Dom
             lf.Value,
             c.Value,
             rf.Value,
-            model.DimensionsLeftCenter,
-            model.DimensionsRightCenter);
+            p.DimensionsLeftCenter,
+            p.DimensionsRightCenter);
     }
 }

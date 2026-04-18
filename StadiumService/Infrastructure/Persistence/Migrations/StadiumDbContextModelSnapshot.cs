@@ -57,6 +57,65 @@ namespace StadiumService.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", (string)null);
                 });
 
+            modelBuilder.Entity("StadiumService.Infrastructure.Persistence.PersistenceModels.StadiumAttributesPeriodPersistenceModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("Capacity")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity");
+
+                    b.Property<int?>("DimensionsCenter")
+                        .HasColumnType("integer")
+                        .HasColumnName("dimensions_center");
+
+                    b.Property<int?>("DimensionsLeftCenter")
+                        .HasColumnType("integer")
+                        .HasColumnName("dimensions_left_center");
+
+                    b.Property<int?>("DimensionsLeftField")
+                        .HasColumnType("integer")
+                        .HasColumnName("dimensions_left_field");
+
+                    b.Property<int?>("DimensionsRightCenter")
+                        .HasColumnType("integer")
+                        .HasColumnName("dimensions_right_center");
+
+                    b.Property<int?>("DimensionsRightField")
+                        .HasColumnType("integer")
+                        .HasColumnName("dimensions_right_field");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<int>("PlayingSurface")
+                        .HasColumnType("integer")
+                        .HasColumnName("playing_surface");
+
+                    b.Property<int>("RoofType")
+                        .HasColumnType("integer")
+                        .HasColumnName("roof_type");
+
+                    b.Property<Guid>("StadiumId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stadium_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StadiumId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stadium_attribute_periods_stadium_effective_from");
+
+                    b.ToTable("stadium_attribute_periods", (string)null);
+                });
+
             modelBuilder.Entity("StadiumService.Infrastructure.Persistence.PersistenceModels.StadiumExternalIdPersistenceModel", b =>
                 {
                     b.Property<Guid>("StadiumId")
@@ -89,33 +148,9 @@ namespace StadiumService.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<int?>("Capacity")
-                        .HasColumnType("integer")
-                        .HasColumnName("capacity");
-
                     b.Property<DateOnly?>("ClosedOn")
                         .HasColumnType("date")
                         .HasColumnName("closed_on");
-
-                    b.Property<int?>("DimensionsCenter")
-                        .HasColumnType("integer")
-                        .HasColumnName("dimensions_center");
-
-                    b.Property<int?>("DimensionsLeftCenter")
-                        .HasColumnType("integer")
-                        .HasColumnName("dimensions_left_center");
-
-                    b.Property<int?>("DimensionsLeftField")
-                        .HasColumnType("integer")
-                        .HasColumnName("dimensions_left_field");
-
-                    b.Property<int?>("DimensionsRightCenter")
-                        .HasColumnType("integer")
-                        .HasColumnName("dimensions_right_center");
-
-                    b.Property<int?>("DimensionsRightField")
-                        .HasColumnType("integer")
-                        .HasColumnName("dimensions_right_field");
 
                     b.Property<int>("Elevation")
                         .HasColumnType("integer")
@@ -152,14 +187,6 @@ namespace StadiumService.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("orientation");
 
-                    b.Property<int>("PlayingSurface")
-                        .HasColumnType("integer")
-                        .HasColumnName("playing_surface");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("integer")
-                        .HasColumnName("type");
-
                     b.HasKey("Id");
 
                     b.HasIndex("Id")
@@ -170,6 +197,15 @@ namespace StadiumService.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_stadiums_opened_on");
 
                     b.ToTable("stadiums", (string)null);
+                });
+
+            modelBuilder.Entity("StadiumService.Infrastructure.Persistence.PersistenceModels.StadiumAttributesPeriodPersistenceModel", b =>
+                {
+                    b.HasOne("StadiumService.Infrastructure.Persistence.PersistenceModels.StadiumPersistenceModel", null)
+                        .WithMany("AttributePeriods")
+                        .HasForeignKey("StadiumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StadiumService.Infrastructure.Persistence.PersistenceModels.StadiumExternalIdPersistenceModel", b =>
@@ -183,6 +219,8 @@ namespace StadiumService.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("StadiumService.Infrastructure.Persistence.PersistenceModels.StadiumPersistenceModel", b =>
                 {
+                    b.Navigation("AttributePeriods");
+
                     b.Navigation("ExternalIds");
                 });
 #pragma warning restore 612, 618

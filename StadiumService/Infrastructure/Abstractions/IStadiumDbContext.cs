@@ -9,9 +9,10 @@ namespace StadiumService.Infrastructure.Abstractions;
 /// </summary>
 public interface IStadiumDbContext
 {
-    DbSet<StadiumPersistenceModel>           Stadiums           { get; }
-    DbSet<StadiumExternalIdPersistenceModel> StadiumExternalIds { get; }
-    DbSet<OutboxMessagePersistenceModel>     OutboxMessages     { get; }
+    DbSet<StadiumPersistenceModel>                  Stadiums         { get; }
+    DbSet<StadiumExternalIdPersistenceModel>         StadiumExternalIds { get; }
+    DbSet<StadiumAttributesPeriodPersistenceModel>   AttributePeriods { get; }
+    DbSet<OutboxMessagePersistenceModel>             OutboxMessages   { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

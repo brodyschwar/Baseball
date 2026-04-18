@@ -46,4 +46,20 @@ public static class StadiumDomainErrors
         Error.NotFound(
             "Stadium.ExternalIdSourceNotFound",
             $"No external id from source {source} is assigned to this stadium.");
+
+    // ── Attribute period ──────────────────────────────────────────────────────
+    public static Error AttributePeriodEffectiveDateTooEarly =>
+        Error.Validation(
+            "Stadium.AttributePeriodEffectiveDateTooEarly",
+            "The effective date for the new attribute period must be strictly after the current open period's effective-from date.");
+
+    public static Error AttributePeriodEffectiveDateBeforeOpen =>
+        Error.Validation(
+            "Stadium.AttributePeriodEffectiveDateBeforeOpen",
+            "The effective date for the new attribute period must not be before the stadium's opening date.");
+
+    public static Error AttributePeriodEffectiveDateAfterClose =>
+        Error.Validation(
+            "Stadium.AttributePeriodEffectiveDateAfterClose",
+            "The effective date for the new attribute period must be strictly before the stadium's closing date.");
 }

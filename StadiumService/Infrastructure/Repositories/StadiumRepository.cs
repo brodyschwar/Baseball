@@ -27,6 +27,7 @@ public sealed class StadiumRepository(
     {
         var model = await _dbContext.Stadiums
             .Include(s => s.ExternalIds)
+            .Include(s => s.AttributePeriods)
             .FirstOrDefaultAsync(s => s.Id == id.Value, cancellationToken);
 
         return model is null

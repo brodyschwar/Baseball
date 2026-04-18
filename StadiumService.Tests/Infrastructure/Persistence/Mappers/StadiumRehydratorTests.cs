@@ -14,32 +14,63 @@ public class StadiumRehydratorTests
     [SetUp]
     public void SetUp() => _sut = new StadiumRehydrator();
 
+    private static StadiumAttributesPeriodPersistenceModel BuildPeriod(
+        Guid? stadiumId = null,
+        int? dimLF = 310, int? dimC = 420, int? dimRF = 302,
+        int? dimLC = null, int? dimRC = null) =>
+        new()
+        {
+            Id             = Guid.NewGuid(),
+            StadiumId      = stadiumId ?? Guid.NewGuid(),
+            PlayingSurface = (int)PlayingSurfaceType.NaturalGrass,
+            RoofType       = (int)RoofType.OpenAir,
+            Capacity       = 37755,
+            DimensionsLeftField   = dimLF,
+            DimensionsCenter      = dimC,
+            DimensionsRightField  = dimRF,
+            DimensionsLeftCenter  = dimLC,
+            DimensionsRightCenter = dimRC,
+            EffectiveFrom  = new DateOnly(1912, 4, 20),
+            EffectiveTo    = null,
+        };
+
     private static StadiumPersistenceModel BuildModel(
         Guid? id = null,
         int? dimLF = 310, int? dimC = 420, int? dimRF = 302,
         int? dimLC = null, int? dimRC = null,
         DateOnly? closedOn = null)
     {
+        var sid = id ?? Guid.NewGuid();
         return new StadiumPersistenceModel
         {
-            Id              = id ?? Guid.NewGuid(),
+            Id              = sid,
             Name            = "Fenway Park",
             LocationCity    = "Boston",
             LocationState   = "MA",
             LocationCountry = "USA",
             OpenedOn        = new DateOnly(1912, 4, 20),
             ClosedOn        = closedOn,
-            Type            = (int)StadiumType.OpenAir,
             Orientation     = (int)StadiumOrientation.NE,
-            PlayingSurface  = (int)PlayingSurfaceType.NaturalGrass,
             Elevation       = 19,
-            Capacity        = 37755,
-            DimensionsLeftField   = dimLF,
-            DimensionsCenter      = dimC,
-            DimensionsRightField  = dimRF,
-            DimensionsLeftCenter  = dimLC,
-            DimensionsRightCenter = dimRC,
-            ExternalIds = []
+            ExternalIds     = [],
+            AttributePeriods =
+            [
+                new StadiumAttributesPeriodPersistenceModel
+                {
+                    Id             = Guid.NewGuid(),
+                    StadiumId      = sid,
+                    PlayingSurface = (int)PlayingSurfaceType.NaturalGrass,
+                    RoofType       = (int)RoofType.OpenAir,
+                    Capacity       = 37755,
+                    DimensionsLeftField   = dimLF,
+                    DimensionsCenter      = dimC,
+                    DimensionsRightField  = dimRF,
+                    DimensionsLeftCenter  = dimLC,
+                    DimensionsRightCenter = dimRC,
+                    EffectiveFrom  = new DateOnly(1912, 4, 20),
+                    EffectiveTo    = null,
+                }
+            ]
         };
     }
 
@@ -52,6 +83,7 @@ public class StadiumRehydratorTests
 
         Assert.That(result.IsError, Is.False);
         var stadium = result.Value;
+        var period  = model.AttributePeriods[0];
         Assert.Multiple(() =>
         {
             Assert.That(stadium.Id.Value,         Is.EqualTo(model.Id));
@@ -61,11 +93,11 @@ public class StadiumRehydratorTests
             Assert.That(stadium.Location.Country, Is.EqualTo(model.LocationCountry));
             Assert.That(stadium.OpenedOn,         Is.EqualTo(model.OpenedOn));
             Assert.That(stadium.ClosedOn,         Is.EqualTo(model.ClosedOn));
-            Assert.That(stadium.Type,             Is.EqualTo((StadiumType)model.Type));
+            Assert.That(stadium.RoofType,         Is.EqualTo((RoofType)period.RoofType));
             Assert.That(stadium.Orientation,      Is.EqualTo((StadiumOrientation)model.Orientation));
-            Assert.That(stadium.PlayingSurface,   Is.EqualTo((PlayingSurfaceType)model.PlayingSurface));
+            Assert.That(stadium.PlayingSurface,   Is.EqualTo((PlayingSurfaceType)period.PlayingSurface));
             Assert.That(stadium.Elevation,        Is.EqualTo(model.Elevation));
-            Assert.That(stadium.Capacity,         Is.EqualTo(model.Capacity));
+            Assert.That(stadium.Capacity,         Is.EqualTo(period.Capacity));
         });
     }
 
@@ -181,27 +213,29 @@ public class StadiumRehydratorTests
     [Test]
     public void Rehydrate_RoundTrip_WithMapper_PreservesAllFields()
     {
-        var mapper  = new StadiumMapper();
-        var model   = BuildModel(dimLC: 379, dimRC: 380);
+        var mapper = new StadiumMapper();
+        var model  = BuildModel(dimLC: 379, dimRC: 380);
+        var srcPeriod = model.AttributePeriods[0];
 
-        var stadium       = _sut.Rehydrate(model).Value;
-        var roundTripped  = new StadiumPersistenceModel { ExternalIds = [] };
-        mapper.Map(stadium, roundTripped);
+        var stadium  = _sut.Rehydrate(model).Value;
+        var rt       = new StadiumPersistenceModel { ExternalIds = [], AttributePeriods = [] };
+        mapper.Map(stadium, rt);
 
+        var rtPeriod = rt.AttributePeriods.Single(p => p.EffectiveTo == null);
         Assert.Multiple(() =>
         {
-            Assert.That(roundTripped.Id,              Is.EqualTo(model.Id));
-            Assert.That(roundTripped.Name,            Is.EqualTo(model.Name));
-            Assert.That(roundTripped.LocationCity,    Is.EqualTo(model.LocationCity));
-            Assert.That(roundTripped.LocationState,   Is.EqualTo(model.LocationState));
-            Assert.That(roundTripped.LocationCountry, Is.EqualTo(model.LocationCountry));
-            Assert.That(roundTripped.Elevation,       Is.EqualTo(model.Elevation));
-            Assert.That(roundTripped.Capacity,        Is.EqualTo(model.Capacity));
-            Assert.That(roundTripped.DimensionsLeftField,   Is.EqualTo(model.DimensionsLeftField));
-            Assert.That(roundTripped.DimensionsCenter,      Is.EqualTo(model.DimensionsCenter));
-            Assert.That(roundTripped.DimensionsRightField,  Is.EqualTo(model.DimensionsRightField));
-            Assert.That(roundTripped.DimensionsLeftCenter,  Is.EqualTo(model.DimensionsLeftCenter));
-            Assert.That(roundTripped.DimensionsRightCenter, Is.EqualTo(model.DimensionsRightCenter));
+            Assert.That(rt.Id,              Is.EqualTo(model.Id));
+            Assert.That(rt.Name,            Is.EqualTo(model.Name));
+            Assert.That(rt.LocationCity,    Is.EqualTo(model.LocationCity));
+            Assert.That(rt.LocationState,   Is.EqualTo(model.LocationState));
+            Assert.That(rt.LocationCountry, Is.EqualTo(model.LocationCountry));
+            Assert.That(rt.Elevation,       Is.EqualTo(model.Elevation));
+            Assert.That(rtPeriod.Capacity,                Is.EqualTo(srcPeriod.Capacity));
+            Assert.That(rtPeriod.DimensionsLeftField,     Is.EqualTo(srcPeriod.DimensionsLeftField));
+            Assert.That(rtPeriod.DimensionsCenter,        Is.EqualTo(srcPeriod.DimensionsCenter));
+            Assert.That(rtPeriod.DimensionsRightField,    Is.EqualTo(srcPeriod.DimensionsRightField));
+            Assert.That(rtPeriod.DimensionsLeftCenter,    Is.EqualTo(srcPeriod.DimensionsLeftCenter));
+            Assert.That(rtPeriod.DimensionsRightCenter,   Is.EqualTo(srcPeriod.DimensionsRightCenter));
         });
     }
 }

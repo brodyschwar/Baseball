@@ -2,7 +2,8 @@
 
 **Proto:** [`protos/stadium/v1/stadium_service.proto`](../../../Baseball.Contracts/protos/stadium/v1/stadium_service.proto)
 **gRPC package:** `baseball.stadium.v1`
-**Local port (Docker):** `localhost:5064`
+**gRPC port (Docker):** `localhost:5400`
+**REST / JSON transcoding port (Docker):** `localhost:5401`
 
 Owns canonical stadium identity and physical characteristics: location, roof type, field orientation, playing surface, outfield dimensions, elevation, and operational lifespan. Physical attributes are the primary value — this service exists largely to feed park-factor and environment-aware prediction features.
 
@@ -111,7 +112,7 @@ Outfield distances in feet from home plate. `left_center` and `right_center` are
   "external_ids": [ /* StadiumExternalId[] */ ]
 }
 ```
-`closed_on` is absent when the stadium is still active. `capacity` is absent when not recorded. `dimensions` is absent when not recorded.
+`closed_on` is absent when the stadium is still active. `capacity` is absent when not recorded. `dimensions` is absent when not recorded. `type`, `playing_surface`, `capacity`, and `dimensions` reflect the **currently-open attribute period**.
 
 > **Note:** `capacity` is a `google.protobuf.Int32Value` wrapper field — it appears as a plain number in JSON when set, or is absent entirely when not set.
 
@@ -144,6 +145,23 @@ Physical-only projection — excludes identity/lifecycle fields. Used by `GetSta
   "dimensions": { /* FieldDimensions */ }
 }
 ```
+
+### `StadiumAttributePeriod`
+
+A single physical-attribute interval `[effective_from, effective_to)`. `effective_to` is absent when this is the currently-open period. Used by `GetStadiumAttributePeriods`.
+
+```json
+{
+  "period_id": "string (GUID)",
+  "effective_from": { "year": 1912, "month": 4, "day": 20 },
+  "effective_to": { "year": 1967, "month": 4, "day": 11 },
+  "playing_surface": "PLAYING_SURFACE_TYPE_NATURAL_GRASS",
+  "type": "STADIUM_TYPE_OPEN_AIR",
+  "capacity": 37755,
+  "dimensions": { /* FieldDimensions */ }
+}
+```
+`effective_to` absent = currently-open period. `capacity` and `dimensions` absent when not recorded.
 
 ---
 
@@ -256,9 +274,7 @@ Summary list. Defaults to active-only; set `include_closed_stadiums: true` to in
 
 ### `GetStadiumAttributesOn`
 
-Returns the stadium's physical attributes if it was active on the given date. Returns `NOT_FOUND` if the stadium did not exist or was not active on that date.
-
-> **Note:** The service does not yet track intra-lifetime attribute history. The current attribute record is returned for any date within the stadium's operational period. Point-in-time reconstruction can be done externally via the `StadiumAttributesUpdated` event stream until temporal tracking is added.
+Returns the stadium's physical attributes for the attribute period that contains the given date. Returns `NOT_FOUND` if the stadium did not exist or was not active on that date (i.e. `date < opened_on` or `date >= closed_on`), or if no attribute period covers the date.
 
 **gRPC:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumAttributesOn`
 **HTTP:** `GET /api/v1/stadiums/{stadium_id}/attributes-on?date.year=<int>&date.month=<int>&date.day=<int>`
@@ -278,17 +294,34 @@ Returns the stadium's physical attributes if it was active on the given date. Re
 
 ---
 
+### `GetStadiumAttributePeriods`
+
+Returns all historical attribute periods for a stadium, ordered by `effective_from`. The currently-open period has no `effective_to`. Useful for backfill, auditing, and understanding the complete physical history of a park.
+
+**gRPC:** `/baseball.stadium.v1.StadiumQueryService/GetStadiumAttributePeriods`
+**HTTP:** `GET /api/v1/stadiums/{stadium_id}/attribute-periods`
+
+**Request:**
+```json
+{ "stadium_id": "string (GUID)" }
+```
+
+**Response:**
+```json
+{ "periods": [ /* StadiumAttributePeriod[] */ ] }
+```
+
+---
+
 ## Commands
 
 gRPC service: `baseball.stadium.v1.StadiumCommandService`
-
-All commands require authentication.
 
 ---
 
 ### `RegisterStadium`
 
-Creates a new stadium. Returns the server-generated `stadium_id`. Immutable fields (`location`, `opened_on`, `type`, `orientation`, `elevation`) cannot be changed after registration.
+Creates a new stadium. Returns the server-generated `stadium_id`. Seeds the first `StadiumAttributesPeriod` effective from `opened_on`. Immutable fields (`location`, `opened_on`, `orientation`, `elevation`) cannot be changed after registration. Physical attributes (`type`, `playing_surface`, `capacity`, `dimensions`) are mutable via `RecordStadiumAttributeChange`.
 
 **gRPC:** `/baseball.stadium.v1.StadiumCommandService/RegisterStadium`
 **HTTP:** `POST /api/v1/stadiums`
@@ -327,7 +360,9 @@ Creates a new stadium. Returns the server-generated `stadium_id`. Immutable fiel
 
 ### `UpdateStadiumAttributes`
 
-Updates mutable attributes (`name`, `playing_surface`, `capacity`, `dimensions`). Absent fields mean "no change". Use `clear_capacity: true` or `clear_dimensions: true` to explicitly null those values. Immutable fields (`location`, `type`, `orientation`, `elevation`) are not accepted.
+Renames a stadium. `name` uses `google.protobuf.StringValue` — absent in JSON means no change. At least one field must be provided.
+
+> **Note:** Physical attribute changes (surface, roof type, capacity, dimensions) are tracked as temporal periods — use `RecordStadiumAttributeChange` instead.
 
 **gRPC:** `/baseball.stadium.v1.StadiumCommandService/UpdateStadiumAttributes`
 **HTTP:** `PATCH /api/v1/stadiums/{stadium_id}`
@@ -336,16 +371,39 @@ Updates mutable attributes (`name`, `playing_surface`, `capacity`, `dimensions`)
 ```json
 {
   "stadium_id": "string (GUID)",
-  "name": "string",
-  "playing_surface": "PLAYING_SURFACE_TYPE_NATURAL_GRASS",
-  "capacity": 50144,
-  "clear_capacity": false,
-  "dimensions": { /* FieldDimensions */ },
-  "clear_dimensions": false
+  "name": "string"
 }
 ```
 
-All fields except `stadium_id` are optional. `name` uses `google.protobuf.StringValue` — absent in JSON = no change.
+**Response:** `{}`
+
+---
+
+### `RecordStadiumAttributeChange`
+
+Opens a new physical-attribute period starting at `effective_from`, closing the previous open period. Used to record surface renovations, roof additions, capacity changes, or fence moves with historical accuracy.
+
+`effective_from` must be strictly after the current open period's `effective_from`, at or after `opened_on`, and (if the stadium is closed) before `closed_on`.
+
+**gRPC:** `/baseball.stadium.v1.StadiumCommandService/RecordStadiumAttributeChange`
+**HTTP:** `POST /api/v1/stadiums/{stadium_id}/attribute-periods`
+
+**Request body:**
+```json
+{
+  "stadium_id": "string (GUID)",
+  "effective_from": { "year": 1995, "month": 4, "day": 10 },
+  "playing_surface": "PLAYING_SURFACE_TYPE_NATURAL_GRASS",
+  "type": "STADIUM_TYPE_OPEN_AIR",
+  "capacity": 36108,
+  "dimensions": {
+    "left_field": 347,
+    "center": 415,
+    "right_field": 350
+  }
+}
+```
+`capacity` and `dimensions` are optional. `playing_surface` and `type` are required.
 
 **Response:** `{}`
 
@@ -372,7 +430,7 @@ Marks a stadium as closed. `closed_on` must be after `opened_on`.
 
 ### `AssignStadiumExternalId`
 
-Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if already mapped.
+Attaches an external system ID. One ID per source; returns `ALREADY_EXISTS` if the source is already mapped to a different value on any stadium. Idempotent on exact `(source, value)` match.
 
 **gRPC:** `/baseball.stadium.v1.StadiumCommandService/AssignStadiumExternalId`
 **HTTP:** `POST /api/v1/stadiums/{stadium_id}/external-ids`

@@ -65,19 +65,19 @@ public static class ProtoConverters
         };
 
     // ── Enums ─────────────────────────────────────────────────────────────────
-    public static StadiumType ToDomain(this Proto.StadiumType proto) => proto switch
+    public static RoofType ToDomain(this Proto.StadiumType proto) => proto switch
     {
-        Proto.StadiumType.OpenAir         => StadiumType.OpenAir,
-        Proto.StadiumType.FixedRoof       => StadiumType.FixedRoof,
-        Proto.StadiumType.RetractableRoof => StadiumType.RetractableRoof,
+        Proto.StadiumType.OpenAir         => RoofType.OpenAir,
+        Proto.StadiumType.FixedRoof       => RoofType.FixedRoof,
+        Proto.StadiumType.RetractableRoof => RoofType.RetractableRoof,
         _ => throw new ArgumentOutOfRangeException(nameof(proto), proto, "Unspecified stadium type.")
     };
 
-    public static Proto.StadiumType ToProto(this StadiumType domain) => domain switch
+    public static Proto.StadiumType ToProto(this RoofType domain) => domain switch
     {
-        StadiumType.OpenAir         => Proto.StadiumType.OpenAir,
-        StadiumType.FixedRoof       => Proto.StadiumType.FixedRoof,
-        StadiumType.RetractableRoof => Proto.StadiumType.RetractableRoof,
+        RoofType.OpenAir         => Proto.StadiumType.OpenAir,
+        RoofType.FixedRoof       => Proto.StadiumType.FixedRoof,
+        RoofType.RetractableRoof => Proto.StadiumType.RetractableRoof,
         _ => Proto.StadiumType.Unspecified
     };
 

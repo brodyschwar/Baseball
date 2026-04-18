@@ -7,25 +7,30 @@ namespace StadiumService.Domain.Stadium;
 
 /// <summary>
 /// Aggregate root for a baseball stadium. Owns the physical identity and operational
-/// lifecycle of a ballpark — location, structure, playing surface, dimensions, and the
-/// external IDs that ingestion pipelines use to canonicalize to our internal
-/// <see cref="StadiumId"/>.
+/// lifecycle of a ballpark — location, structure, and the temporal history of its
+/// physical attributes.
 ///
 /// Mutating methods return <see cref="ErrorOr{T}"/> for expected failures (conflict,
 /// validation). Constructor invariant violations throw <see cref="DomainException"/> —
 /// those are reachable only via a bug in the factory or rehydrator, never user input.
 ///
 /// Immutable attributes (set once at <see cref="Register"/> and never changed):
-///   Location, OpenedOn, Type, Orientation, Elevation.
+///   Location, OpenedOn, Orientation, Elevation.
 ///
-/// Mutable attributes (changed via <see cref="UpdateAttributes"/>):
-///   Name, PlayingSurface, Capacity, Dimensions.
+/// Temporally-tracked attributes (managed via <see cref="RecordAttributeChange"/>):
+///   PlayingSurface, RoofType, Capacity, Dimensions.
+///   Each change opens a new <see cref="StadiumAttributesPeriod"/>, preserving history.
+///   Use <see cref="GetAttributesOn"/> for point-in-time queries.
+///
+/// Mutable non-temporal attributes (changed via <see cref="Rename"/>):
+///   Name — naming-rights changes are frequent and do not warrant a period audit trail.
 ///
 /// Lifecycle attribute (changed via <see cref="Close"/>):
 ///   ClosedOn — null means still active.
 /// </summary>
 public class Stadium : AggregateRoot<StadiumId>
 {
+    private readonly List<StadiumAttributesPeriod> _attributePeriods;
     private readonly List<StadiumExternalId> _externalIds;
 
     private Stadium(
@@ -34,26 +39,20 @@ public class Stadium : AggregateRoot<StadiumId>
         Location location,
         DateOnly openedOn,
         DateOnly? closedOn,
-        StadiumType type,
         StadiumOrientation orientation,
-        PlayingSurfaceType playingSurface,
         int elevation,
-        int? capacity,
-        FieldDimensions? dimensions,
+        IEnumerable<StadiumAttributesPeriod> attributePeriods,
         IEnumerable<StadiumExternalId> externalIds)
         : base(id)
     {
-        Name          = name;
-        Location      = location;
-        OpenedOn      = openedOn;
-        ClosedOn      = closedOn;
-        Type          = type;
-        Orientation   = orientation;
-        PlayingSurface = playingSurface;
-        Elevation     = elevation;
-        Capacity      = capacity;
-        Dimensions    = dimensions;
-        _externalIds  = externalIds.ToList();
+        Name              = name;
+        Location          = location;
+        OpenedOn          = openedOn;
+        ClosedOn          = closedOn;
+        Orientation       = orientation;
+        Elevation         = elevation;
+        _attributePeriods = attributePeriods.ToList();
+        _externalIds      = externalIds.ToList();
 
         ValidateInvariants();
     }
@@ -61,17 +60,18 @@ public class Stadium : AggregateRoot<StadiumId>
     // ── Factories ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Registers a brand-new stadium. Validates required attributes and raises
-    /// <see cref="StadiumRegistered"/> with the full initial snapshot.
+    /// Registers a brand-new stadium. Validates required attributes and seeds the first
+    /// <see cref="StadiumAttributesPeriod"/> effective from <paramref name="openedOn"/>.
+    /// Raises <see cref="StadiumRegistered"/> with the full initial snapshot.
     /// </summary>
     public static ErrorOr<Stadium> Register(
         string name,
         Location location,
         DateOnly openedOn,
-        StadiumType type,
         StadiumOrientation orientation,
-        PlayingSurfaceType playingSurface,
         int elevation,
+        PlayingSurfaceType playingSurface,
+        RoofType roofType,
         int? capacity = null,
         FieldDimensions? dimensions = null,
         IEnumerable<StadiumExternalId>? initialExternalIds = null,
@@ -89,18 +89,24 @@ public class Stadium : AggregateRoot<StadiumId>
         var seedIds = (initialExternalIds ?? Array.Empty<StadiumExternalId>()).ToList();
         EnsureNoDuplicateExternalIdSources(seedIds);
 
+        var initialPeriod = new StadiumAttributesPeriod(
+            StadiumAttributesPeriodId.New(),
+            playingSurface,
+            roofType,
+            capacity,
+            dimensions,
+            openedOn,
+            effectiveTo: null);
+
         var stadium = new Stadium(
             StadiumId.New(),
             name.Trim(),
             location,
             openedOn,
             closedOn: null,
-            type,
             orientation,
-            playingSurface,
             elevation,
-            capacity,
-            dimensions,
+            new[] { initialPeriod },
             seedIds);
 
         stadium.Raise(new StadiumRegistered(
@@ -108,12 +114,12 @@ public class Stadium : AggregateRoot<StadiumId>
             stadium.Name,
             stadium.Location,
             stadium.OpenedOn,
-            stadium.Type,
-            stadium.Orientation,
-            stadium.PlayingSurface,
-            stadium.Elevation,
-            stadium.Capacity,
-            stadium.Dimensions,
+            roofType,
+            orientation,
+            playingSurface,
+            elevation,
+            capacity,
+            dimensions,
             seedIds.AsReadOnly(),
             (timeProvider ?? TimeProvider.System).GetUtcNow()));
 
@@ -121,8 +127,8 @@ public class Stadium : AggregateRoot<StadiumId>
     }
 
     /// <summary>
-    /// Reconstructs a <see cref="Stadium"/> from persisted state. Does not raise any
-    /// domain events. Used by Infrastructure rehydrators only.
+    /// Reconstructs a <see cref="Stadium"/> from persisted state (full period collection).
+    /// Does not raise any domain events. Used by Infrastructure rehydrators only.
     /// </summary>
     public static Stadium Rehydrate(
         StadiumId id,
@@ -130,7 +136,29 @@ public class Stadium : AggregateRoot<StadiumId>
         Location location,
         DateOnly openedOn,
         DateOnly? closedOn,
-        StadiumType type,
+        StadiumOrientation orientation,
+        int elevation,
+        IEnumerable<StadiumAttributesPeriod> attributePeriods,
+        IEnumerable<StadiumExternalId> externalIds)
+    {
+        var stadium = new Stadium(id, name, location, openedOn, closedOn, orientation, elevation,
+            attributePeriods, externalIds);
+        stadium.ClearDomainEvents();
+        return stadium;
+    }
+
+    /// <summary>
+    /// Backward-compatible rehydrate used by the Infrastructure layer until it is migrated
+    /// to the <see cref="StadiumAttributesPeriod"/> table. Creates a single open period
+    /// from the flat persistence columns.
+    /// </summary>
+    public static Stadium Rehydrate(
+        StadiumId id,
+        string name,
+        Location location,
+        DateOnly openedOn,
+        DateOnly? closedOn,
+        RoofType roofType,
         StadiumOrientation orientation,
         PlayingSurfaceType playingSurface,
         int elevation,
@@ -138,16 +166,22 @@ public class Stadium : AggregateRoot<StadiumId>
         FieldDimensions? dimensions,
         IEnumerable<StadiumExternalId> externalIds)
     {
-        var stadium = new Stadium(
-            id, name, location, openedOn, closedOn, type, orientation,
-            playingSurface, elevation, capacity, dimensions, externalIds);
-        stadium.ClearDomainEvents();
-        return stadium;
+        var period = new StadiumAttributesPeriod(
+            StadiumAttributesPeriodId.New(),
+            playingSurface,
+            roofType,
+            capacity,
+            dimensions,
+            openedOn,
+            effectiveTo: null);
+
+        return Rehydrate(id, name, location, openedOn, closedOn, orientation, elevation,
+            new[] { period }, externalIds);
     }
 
     // ── Properties ────────────────────────────────────────────────────────────
 
-    /// <summary>Current marketing/operational name. Mutable.</summary>
+    /// <summary>Current marketing/operational name. Changed via <see cref="Rename"/>.</summary>
     public string Name { get; private set; }
 
     /// <summary>Physical location. Immutable after registration.</summary>
@@ -162,14 +196,8 @@ public class Stadium : AggregateRoot<StadiumId>
     /// </summary>
     public DateOnly? ClosedOn { get; private set; }
 
-    /// <summary>Roof structure. Immutable after registration.</summary>
-    public StadiumType Type { get; }
-
     /// <summary>Compass direction a batter faces at home plate. Immutable after registration.</summary>
     public StadiumOrientation Orientation { get; }
-
-    /// <summary>Playing surface type. Mutable.</summary>
-    public PlayingSurfaceType PlayingSurface { get; private set; }
 
     /// <summary>
     /// Elevation in feet above sea level. Immutable after registration.
@@ -177,88 +205,125 @@ public class Stadium : AggregateRoot<StadiumId>
     /// </summary>
     public int Elevation { get; }
 
-    /// <summary>Seating capacity. Nullable; mutable.</summary>
-    public int? Capacity { get; private set; }
-
-    /// <summary>
-    /// Outfield dimensions in feet. Nullable — many historical stadiums have no recorded dimensions.
-    /// Mutable via <see cref="UpdateAttributes"/>.
-    /// </summary>
-    public FieldDimensions? Dimensions { get; private set; }
+    /// <summary>Full temporal history of physical attributes, ordered by effective date.</summary>
+    public IReadOnlyList<StadiumAttributesPeriod> AttributePeriods => _attributePeriods.AsReadOnly();
 
     public IReadOnlyList<StadiumExternalId> ExternalIds => _externalIds.AsReadOnly();
 
     /// <summary>True if the stadium has no <see cref="ClosedOn"/> date.</summary>
     public bool IsActive => ClosedOn is null;
 
+    // ── Current-period convenience properties ─────────────────────────────────
+    // These delegate to the open period and allow infrastructure code that predates
+    // the period model to compile unchanged until it is explicitly migrated.
+
+    /// <summary>The currently-open attribute period.</summary>
+    public StadiumAttributesPeriod CurrentAttributes => _attributePeriods.Single(p => p.IsOpen);
+
+    /// <summary>Playing surface from the current attribute period.</summary>
+    public PlayingSurfaceType PlayingSurface => CurrentAttributes.PlayingSurface;
+
+    /// <summary>Roof type from the current attribute period.</summary>
+    public RoofType RoofType => CurrentAttributes.RoofType;
+
+    /// <summary>Seating capacity from the current attribute period. Nullable.</summary>
+    public int? Capacity => CurrentAttributes.Capacity;
+
+    /// <summary>Outfield dimensions from the current attribute period. Nullable.</summary>
+    public FieldDimensions? Dimensions => CurrentAttributes.Dimensions;
+
     // ── Behaviour ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Updates any combination of the mutable attributes. Pass null for a parameter to
-    /// leave that attribute unchanged. Use <paramref name="clearCapacity"/> or
-    /// <paramref name="clearDimensions"/> to explicitly set those nullable fields to null.
-    /// If no attribute actually changes, returns success without raising an event.
+    /// Renames the stadium. If the name is unchanged, returns success without raising an event.
+    /// Name changes are not tracked as attribute periods — they are a simple mutable field.
     /// </summary>
-    public ErrorOr<Success> UpdateAttributes(
-        string? name,
-        PlayingSurfaceType? playingSurface,
-        bool clearCapacity,
-        int? newCapacity,
-        bool clearDimensions,
-        FieldDimensions? newDimensions,
-        TimeProvider? timeProvider = null)
+    public ErrorOr<Success> Rename(string name, TimeProvider? timeProvider = null)
     {
-        if (name is not null && string.IsNullOrWhiteSpace(name))
+        if (string.IsNullOrWhiteSpace(name))
             return StadiumDomainErrors.NameCannotBeEmpty;
-        if (name is not null && name.Length > 200)
+        if (name.Length > 200)
             return StadiumDomainErrors.NameTooLong;
-        if (newCapacity.HasValue && newCapacity.Value <= 0)
-            return StadiumDomainErrors.CapacityMustBePositive;
 
-        var oldName    = Name;
-        var oldSurface = PlayingSurface;
-        var oldCapacity    = Capacity;
-        var oldDimensions  = Dimensions;
+        var trimmed = name.Trim();
+        if (trimmed == Name)
+            return Result.Success;
 
-        var changed = false;
+        var oldName = Name;
+        Name = trimmed;
 
-        if (name is not null && name.Trim() != Name)
-        {
-            Name = name.Trim();
-            changed = true;
-        }
-
-        if (playingSurface.HasValue && playingSurface.Value != PlayingSurface)
-        {
-            PlayingSurface = playingSurface.Value;
-            changed = true;
-        }
-
-        var targetCapacity = clearCapacity ? null : (newCapacity ?? Capacity);
-        if (targetCapacity != Capacity)
-        {
-            Capacity = targetCapacity;
-            changed = true;
-        }
-
-        var targetDimensions = clearDimensions ? null : (newDimensions ?? Dimensions);
-        if (targetDimensions != Dimensions)
-        {
-            Dimensions = targetDimensions;
-            changed = true;
-        }
-
-        if (changed)
-            Raise(new StadiumAttributesUpdated(
-                Id,
-                oldName, Name,
-                oldSurface, PlayingSurface,
-                oldCapacity, Capacity,
-                oldDimensions, Dimensions,
-                (timeProvider ?? TimeProvider.System).GetUtcNow()));
+        // StadiumAttributesUpdated is retained for backward compatibility with downstream
+        // consumers that subscribed to name-change events before the period model existed.
+        Raise(new StadiumAttributesUpdated(
+            Id,
+            oldName,         Name,
+            PlayingSurface,  PlayingSurface,
+            Capacity,        Capacity,
+            Dimensions,      Dimensions,
+            (timeProvider ?? TimeProvider.System).GetUtcNow()));
 
         return Result.Success;
     }
+
+    /// <summary>
+    /// Records a change to the stadium's physical attributes by closing the current open
+    /// period and opening a new one effective from <paramref name="effectiveFrom"/>.
+    /// All four attributes must be supplied as a complete snapshot — there is no partial update.
+    /// Raises <see cref="StadiumAttributesPeriodOpened"/>.
+    /// </summary>
+    public ErrorOr<Success> RecordAttributeChange(
+        DateOnly effectiveFrom,
+        PlayingSurfaceType playingSurface,
+        RoofType roofType,
+        int? capacity,
+        FieldDimensions? dimensions,
+        TimeProvider? timeProvider = null)
+    {
+        if (capacity.HasValue && capacity.Value <= 0)
+            return StadiumDomainErrors.CapacityMustBePositive;
+
+        var openPeriod = CurrentAttributes;
+
+        if (effectiveFrom <= openPeriod.EffectiveFrom)
+            return StadiumDomainErrors.AttributePeriodEffectiveDateTooEarly;
+        if (effectiveFrom < OpenedOn)
+            return StadiumDomainErrors.AttributePeriodEffectiveDateBeforeOpen;
+        if (ClosedOn.HasValue && effectiveFrom >= ClosedOn.Value)
+            return StadiumDomainErrors.AttributePeriodEffectiveDateAfterClose;
+
+        openPeriod.Close(effectiveFrom);
+
+        var newPeriod = new StadiumAttributesPeriod(
+            StadiumAttributesPeriodId.New(),
+            playingSurface,
+            roofType,
+            capacity,
+            dimensions,
+            effectiveFrom,
+            effectiveTo: null);
+
+        _attributePeriods.Add(newPeriod);
+
+        Raise(new StadiumAttributesPeriodOpened(
+            Id,
+            newPeriod.Id,
+            effectiveFrom,
+            PreviousPeriodClosedAt: openPeriod.EffectiveTo,
+            playingSurface,
+            roofType,
+            capacity,
+            dimensions,
+            (timeProvider ?? TimeProvider.System).GetUtcNow()));
+
+        return Result.Success;
+    }
+
+    /// <summary>
+    /// Returns the attribute period that was active on <paramref name="date"/>, or
+    /// <c>null</c> if no period covers that date.
+    /// </summary>
+    public StadiumAttributesPeriod? GetAttributesOn(DateOnly date) =>
+        _attributePeriods.FirstOrDefault(p => p.Contains(date));
 
     /// <summary>
     /// Permanently closes the stadium. Uses half-open interval semantics:
@@ -331,10 +396,12 @@ public class Stadium : AggregateRoot<StadiumId>
             throw new DomainException("Stadium name must not be empty.");
         if (Elevation < -1400 || Elevation > 15000)
             throw new DomainException("Stadium elevation must be between -1400 and 15000 feet above sea level.");
-        if (Capacity.HasValue && Capacity.Value <= 0)
-            throw new DomainException("Stadium capacity must be a positive value.");
         if (ClosedOn.HasValue && ClosedOn.Value <= OpenedOn)
             throw new DomainException("Stadium closing date must be strictly after the opening date.");
+        if (_attributePeriods.Count == 0)
+            throw new DomainException("Stadium must have at least one attribute period.");
+        if (_attributePeriods.Count(p => p.IsOpen) != 1)
+            throw new DomainException("Stadium must have exactly one open attribute period.");
 
         EnsureNoDuplicateExternalIdSources(_externalIds);
     }

@@ -2,15 +2,21 @@ using ErrorOr;
 using StadiumService.Infrastructure.Abstractions.Mapping;
 using StadiumService.Infrastructure.Persistence.PersistenceModels;
 using DomainStadium = StadiumService.Domain.Stadium.Stadium;
+using DomainPeriod  = StadiumService.Domain.Stadium.StadiumAttributesPeriod;
 
 namespace StadiumService.Infrastructure.Persistence.Mappers;
 
 /// <summary>
-/// Domain → persistence mapper. Mutates the persistence model in place. Child
-/// collections (external IDs) are reconciled by source key: entries not present
-/// in the domain collection are removed; new entries are added. No in-place value
-/// updates are needed because changing a value on an existing source is modeled
-/// as remove + assign in the domain.
+/// Domain → persistence mapper. Mutates the persistence model in place.
+///
+/// External IDs: reconciled by source key — entries not present in the domain
+/// collection are removed; new entries are added. No in-place updates needed
+/// because changing a value on an existing source is remove + assign in the domain.
+///
+/// Attribute periods: reconciled by period GUID. Survivors have EffectiveTo
+/// updated in-place (the only mutable field). New periods are appended.
+/// Removed periods use per-item Remove() so EF Core tracks the deletion correctly
+/// for app-generated GUID PKs with ValueGeneratedNever().
 /// </summary>
 public sealed class StadiumMapper : IMapper<DomainStadium, StadiumPersistenceModel>
 {
@@ -23,32 +29,13 @@ public sealed class StadiumMapper : IMapper<DomainStadium, StadiumPersistenceMod
         model.LocationState   = aggregate.Location.State;
         model.LocationCountry = aggregate.Location.Country;
 
-        model.OpenedOn       = aggregate.OpenedOn;
-        model.ClosedOn       = aggregate.ClosedOn;
-        model.Type           = (int)aggregate.Type;
-        model.Orientation    = (int)aggregate.Orientation;
-        model.PlayingSurface = (int)aggregate.PlayingSurface;
-        model.Elevation      = aggregate.Elevation;
-        model.Capacity       = aggregate.Capacity;
-
-        if (aggregate.Dimensions is { } dims)
-        {
-            model.DimensionsLeftField   = dims.LeftField;
-            model.DimensionsLeftCenter  = dims.LeftCenter;
-            model.DimensionsCenter      = dims.Center;
-            model.DimensionsRightCenter = dims.RightCenter;
-            model.DimensionsRightField  = dims.RightField;
-        }
-        else
-        {
-            model.DimensionsLeftField   = null;
-            model.DimensionsLeftCenter  = null;
-            model.DimensionsCenter      = null;
-            model.DimensionsRightCenter = null;
-            model.DimensionsRightField  = null;
-        }
+        model.OpenedOn    = aggregate.OpenedOn;
+        model.ClosedOn    = aggregate.ClosedOn;
+        model.Orientation = (int)aggregate.Orientation;
+        model.Elevation   = aggregate.Elevation;
 
         ReconcileExternalIds(aggregate, model);
+        ReconcileAttributePeriods(aggregate, model);
 
         return Result.Success;
     }
@@ -73,4 +60,48 @@ public sealed class StadiumMapper : IMapper<DomainStadium, StadiumPersistenceMod
             });
         }
     }
+
+    private static void ReconcileAttributePeriods(DomainStadium aggregate, StadiumPersistenceModel model)
+    {
+        var desired = aggregate.AttributePeriods.ToDictionary(p => p.Id.Value);
+
+        // Remove periods no longer in the aggregate (use per-item Remove for EF tracking).
+        foreach (var existing in model.AttributePeriods.ToList())
+        {
+            if (!desired.ContainsKey(existing.Id))
+                model.AttributePeriods.Remove(existing);
+        }
+
+        // Update survivors (EffectiveTo may have been set when the period was closed).
+        var existingById = model.AttributePeriods.ToDictionary(p => p.Id);
+        foreach (var period in aggregate.AttributePeriods)
+        {
+            if (existingById.TryGetValue(period.Id.Value, out var pm))
+            {
+                pm.EffectiveTo = period.EffectiveTo;
+            }
+            else
+            {
+                model.AttributePeriods.Add(ToPersistenceModel(aggregate.Id.Value, period));
+            }
+        }
+    }
+
+    private static StadiumAttributesPeriodPersistenceModel ToPersistenceModel(
+        Guid stadiumId, DomainPeriod period) =>
+        new()
+        {
+            Id             = period.Id.Value,
+            StadiumId      = stadiumId,
+            PlayingSurface = (int)period.PlayingSurface,
+            RoofType       = (int)period.RoofType,
+            Capacity       = period.Capacity,
+            DimensionsLeftField   = period.Dimensions?.LeftField,
+            DimensionsLeftCenter  = period.Dimensions?.LeftCenter,
+            DimensionsCenter      = period.Dimensions?.Center,
+            DimensionsRightCenter = period.Dimensions?.RightCenter,
+            DimensionsRightField  = period.Dimensions?.RightField,
+            EffectiveFrom  = period.EffectiveFrom,
+            EffectiveTo    = period.EffectiveTo,
+        };
 }

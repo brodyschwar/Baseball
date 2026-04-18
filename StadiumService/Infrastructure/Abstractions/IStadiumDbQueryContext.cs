@@ -8,6 +8,7 @@ namespace StadiumService.Infrastructure.Abstractions;
 /// </summary>
 public interface IStadiumDbQueryContext
 {
-    IQueryable<StadiumPersistenceModel>           Stadiums           { get; }
-    IQueryable<StadiumExternalIdPersistenceModel> StadiumExternalIds { get; }
+    IQueryable<StadiumPersistenceModel>                 Stadiums         { get; }
+    IQueryable<StadiumExternalIdPersistenceModel>       StadiumExternalIds { get; }
+    IQueryable<StadiumAttributesPeriodPersistenceModel> AttributePeriods { get; }
 }

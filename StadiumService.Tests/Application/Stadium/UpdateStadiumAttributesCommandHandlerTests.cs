@@ -4,7 +4,6 @@ using Moq;
 using StadiumService.Application.Abstractions.Repositories;
 using StadiumService.Application.Commands.Stadium.UpdateStadiumAttributes;
 using StadiumService.Application.Stadium;
-using StadiumService.Domain.Enums;
 using StadiumService.Domain.ValueObjects;
 using StadiumServiceTests.Builders;
 using DomainStadium = StadiumService.Domain.Stadium.Stadium;
@@ -39,8 +38,7 @@ public class UpdateStadiumAttributesCommandHandlerTests
         _repo.Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
              .ReturnsAsync(StadiumErrors.NotFound(id));
 
-        var command = new UpdateStadiumAttributesCommand(
-            id, Name: "New Name", null, false, null, false, null);
+        var command = new UpdateStadiumAttributesCommand(id, Name: "New Name");
 
         var result = await _sut.HandleAsync(command);
 
@@ -55,8 +53,7 @@ public class UpdateStadiumAttributesCommandHandlerTests
         _repo.Setup(r => r.GetByIdAsync(stadium.Id, It.IsAny<CancellationToken>()))
              .ReturnsAsync(stadium);
 
-        var command = new UpdateStadiumAttributesCommand(
-            stadium.Id, Name: "New Name", null, false, null, false, null);
+        var command = new UpdateStadiumAttributesCommand(stadium.Id, Name: "New Name");
 
         var result = await _sut.HandleAsync(command);
 
@@ -66,31 +63,13 @@ public class UpdateStadiumAttributesCommandHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_ShouldClearCapacity_WhenClearCapacityIsTrue()
-    {
-        var stadium = StadiumBuilder.Fenway(); // has capacity 37755
-        _repo.Setup(r => r.GetByIdAsync(stadium.Id, It.IsAny<CancellationToken>()))
-             .ReturnsAsync(stadium);
-
-        var command = new UpdateStadiumAttributesCommand(
-            stadium.Id, null, null, ClearCapacity: true, null, false, null);
-
-        var result = await _sut.HandleAsync(command);
-
-        Assert.That(result.IsError, Is.False);
-        Assert.That(stadium.Capacity, Is.Null);
-    }
-
-    [Test]
-    public async Task HandleAsync_ShouldReturnError_WhenUpdateAttributesFails()
+    public async Task HandleAsync_ShouldReturnError_WhenNameIsEmpty()
     {
         var stadium = StadiumBuilder.Fenway();
         _repo.Setup(r => r.GetByIdAsync(stadium.Id, It.IsAny<CancellationToken>()))
              .ReturnsAsync(stadium);
 
-        // Empty name is invalid
-        var command = new UpdateStadiumAttributesCommand(
-            stadium.Id, Name: string.Empty, null, false, null, false, null);
+        var command = new UpdateStadiumAttributesCommand(stadium.Id, Name: string.Empty);
 
         var result = await _sut.HandleAsync(command);
 

@@ -7,6 +7,7 @@ using StadiumService.Application.Abstractions.Messaging;
 using StadiumService.Application.Abstractions.Repositories;
 using StadiumService.Application.Mappers;
 using StadiumService.Application.Queries.Stadium.FindStadiumByExternalId;
+using StadiumService.Application.Queries.Stadium.GetStadiumAttributePeriods;
 using StadiumService.Application.Queries.Stadium.GetStadiumAttributesOn;
 using StadiumService.Application.Queries.Stadium.WasStadiumActiveOn;
 using StadiumService.Domain.ValueObjects;
@@ -19,6 +20,7 @@ using StadiumService.Infrastructure.Persistence;
 using StadiumService.Infrastructure.Persistence.Mappers;
 using StadiumService.Infrastructure.Persistence.PersistenceModels;
 using StadiumService.Infrastructure.Queries.Stadium.FindStadiumByExternalId;
+using StadiumService.Infrastructure.Queries.Stadium.GetStadiumAttributePeriods;
 using StadiumService.Infrastructure.Queries.Stadium.GetStadiumAttributesOn;
 using StadiumService.Infrastructure.Queries.Stadium.WasStadiumActiveOn;
 using StadiumService.Infrastructure.Repositories;
@@ -80,6 +82,10 @@ public static class DependencyInjection
         services.AddScoped<
             IQueryHandler<GetStadiumAttributesOnQuery, StadiumAttributesResult>,
             GetStadiumAttributesOnQueryHandler>();
+
+        services.AddScoped<
+            IQueryHandler<GetStadiumAttributePeriodsQuery, IReadOnlyList<StadiumAttributePeriodResult>>,
+            GetStadiumAttributePeriodsQueryHandler>();
 
         return services;
     }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using StadiumService.Application.Abstractions.Messaging;
 using StadiumService.Application.Commands.Stadium.AssignStadiumExternalId;
 using StadiumService.Application.Commands.Stadium.CloseStadium;
+using StadiumService.Application.Commands.Stadium.RecordStadiumAttributeChange;
 using StadiumService.Application.Commands.Stadium.RegisterStadium;
 using StadiumService.Application.Commands.Stadium.RemoveStadiumExternalId;
 using StadiumService.Application.Commands.Stadium.UpdateStadiumAttributes;
@@ -19,8 +20,9 @@ public class StadiumCommandGrpcService(
     IValidator<RegisterStadiumRequest>               _registerValidator,
     IValidator<UpdateStadiumAttributesRequest>       _updateValidator,
     IValidator<CloseStadiumRequest>                  _closeValidator,
-    IValidator<AssignStadiumExternalIdRequest>       _assignExternalIdValidator,
-    IValidator<RemoveStadiumExternalIdRequest>       _removeExternalIdValidator)
+    IValidator<AssignStadiumExternalIdRequest>           _assignExternalIdValidator,
+    IValidator<RemoveStadiumExternalIdRequest>           _removeExternalIdValidator,
+    IValidator<RecordStadiumAttributeChangeRequest>      _recordAttributeChangeValidator)
     : StadiumCommandService.StadiumCommandServiceBase
 {
     public override async Task<RegisterStadiumResponse> RegisterStadium(
@@ -32,7 +34,7 @@ public class StadiumCommandGrpcService(
             Name:              request.Name,
             Location:          request.Location.ToDomain(),
             OpenedOn:          request.OpenedOn.ToDateOnly(),
-            Type:              request.Type.ToDomain(),
+            RoofType:          request.Type.ToDomain(),
             Orientation:       request.Orientation.ToDomain(),
             PlayingSurface:    request.PlayingSurface.ToDomain(),
             Elevation:         request.Elevation,
@@ -55,13 +57,8 @@ public class StadiumCommandGrpcService(
         _updateValidator.EnsureValid(request);
 
         var command = new UpdateStadiumAttributesCommand(
-            StadiumId:       ParseStadiumId(request.StadiumId),
-            Name:            request.Name,
-            PlayingSurface:  request.HasPlayingSurface ? request.PlayingSurface.ToDomain() : (Domain.Enums.PlayingSurfaceType?)null,
-            ClearCapacity:   request.ClearCapacity,
-            Capacity:        request.Capacity,
-            ClearDimensions: request.ClearDimensions,
-            Dimensions:      request.ClearDimensions ? null : request.Dimensions?.ToDomain());
+            StadiumId: ParseStadiumId(request.StadiumId),
+            Name:      request.Name);
 
         var result = await Handler<UpdateStadiumAttributesCommand>()
             .HandleAsync(command, context.CancellationToken);
@@ -116,6 +113,26 @@ public class StadiumCommandGrpcService(
 
         if (result.IsError) throw result.Errors.ToRpcException();
         return new RemoveStadiumExternalIdResponse();
+    }
+
+    public override async Task<RecordStadiumAttributeChangeResponse> RecordStadiumAttributeChange(
+        RecordStadiumAttributeChangeRequest request, ServerCallContext context)
+    {
+        _recordAttributeChangeValidator.EnsureValid(request);
+
+        var command = new RecordStadiumAttributeChangeCommand(
+            StadiumId:     ParseStadiumId(request.StadiumId),
+            EffectiveFrom: request.EffectiveFrom.ToDateOnly(),
+            PlayingSurface: request.PlayingSurface.ToDomain(),
+            RoofType:      request.Type.ToDomain(),
+            Capacity:      request.Capacity,
+            Dimensions:    request.Dimensions?.ToDomain());
+
+        var result = await Handler<RecordStadiumAttributeChangeCommand>()
+            .HandleAsync(command, context.CancellationToken);
+
+        if (result.IsError) throw result.Errors.ToRpcException();
+        return new RecordStadiumAttributeChangeResponse();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

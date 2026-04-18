@@ -11,7 +11,7 @@ namespace StadiumService.Application.Queries.Stadium.GetStadiumAttributesOn;
 public record StadiumAttributesResult(
     string Name,
     Location Location,
-    StadiumType Type,
+    RoofType Type,
     StadiumOrientation Orientation,
     PlayingSurfaceType PlayingSurface,
     int Elevation,

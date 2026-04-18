@@ -3,6 +3,7 @@ using StadiumService.Domain.Enums;
 using StadiumService.Domain.Events;
 using StadiumService.Domain.ValueObjects;
 using Contract = Baseball.Contracts.Stadium.Events;
+using RoofType = StadiumService.Domain.Enums.RoofType;
 
 namespace StadiumServiceTests.Application.Stadium;
 
@@ -61,7 +62,7 @@ public class StadiumOutboxEventMapperTests
 
         Assert.Multiple(() =>
         {
-            Assert.That((int)contract.Type,           Is.EqualTo((int)StadiumType.OpenAir));
+            Assert.That((int)contract.Type,           Is.EqualTo((int)RoofType.OpenAir));
             Assert.That((int)contract.Orientation,    Is.EqualTo((int)StadiumOrientation.NE));
             Assert.That((int)contract.PlayingSurface, Is.EqualTo((int)PlayingSurfaceType.NaturalGrass));
         });
@@ -106,7 +107,7 @@ public class StadiumOutboxEventMapperTests
             Name:               "Fenway Park",
             Location:           SomeLocation,
             OpenedOn:           new DateOnly(1912, 4, 20),
-            Type:               StadiumType.OpenAir,
+            RoofType:           RoofType.OpenAir,
             Orientation:        StadiumOrientation.NE,
             PlayingSurface:     PlayingSurfaceType.NaturalGrass,
             Elevation:          19,
@@ -313,6 +314,80 @@ public class StadiumOutboxEventMapperTests
         });
     }
 
+    // ── StadiumAttributesPeriodOpened ─────────────────────────────────────────
+
+    [Test]
+    public void ToContract_StadiumAttributesPeriodOpened_ReturnsCorrectContractType()
+    {
+        var @event = BuildPeriodOpenedEvent();
+        var result = _sut.ToContract(@event);
+        Assert.That(result, Is.InstanceOf<Contract.StadiumAttributesPeriodOpened>());
+    }
+
+    [Test]
+    public void ToContract_StadiumAttributesPeriodOpened_MapsAllScalarFields()
+    {
+        var periodId  = StadiumAttributesPeriodId.New();
+        var from      = new DateOnly(1970, 4, 1);
+        var prevClose = new DateOnly(1970, 4, 1);
+
+        var @event = new StadiumAttributesPeriodOpened(
+            StadiumId:              SomeStadiumId,
+            PeriodId:               periodId,
+            EffectiveFrom:          from,
+            PreviousPeriodClosedAt: prevClose,
+            PlayingSurface:         PlayingSurfaceType.ArtificialTurf,
+            RoofType:               RoofType.FixedRoof,
+            Capacity:               50000,
+            Dimensions:             SomeDims,
+            OccurredAt:             Now);
+
+        var contract = (Contract.StadiumAttributesPeriodOpened)_sut.ToContract(@event);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(contract.StadiumId,              Is.EqualTo(SomeStadiumId.Value));
+            Assert.That(contract.PeriodId,               Is.EqualTo(periodId.Value));
+            Assert.That(contract.EffectiveFrom,          Is.EqualTo(from));
+            Assert.That(contract.PreviousPeriodClosedAt, Is.EqualTo(prevClose));
+            Assert.That((int)contract.PlayingSurface,    Is.EqualTo((int)PlayingSurfaceType.ArtificialTurf));
+            Assert.That((int)contract.Type,              Is.EqualTo((int)RoofType.FixedRoof));
+            Assert.That(contract.Capacity,               Is.EqualTo(50000));
+            Assert.That(contract.OccurredAt,             Is.EqualTo(Now));
+        });
+    }
+
+    [Test]
+    public void ToContract_StadiumAttributesPeriodOpened_MapsDimensions()
+    {
+        var @event = BuildPeriodOpenedEvent(dims: SomeDims);
+        var contract = (Contract.StadiumAttributesPeriodOpened)_sut.ToContract(@event);
+
+        Assert.That(contract.Dimensions, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(contract.Dimensions!.LeftField,  Is.EqualTo(SomeDims.LeftField));
+            Assert.That(contract.Dimensions.Center,      Is.EqualTo(SomeDims.Center));
+            Assert.That(contract.Dimensions.RightField,  Is.EqualTo(SomeDims.RightField));
+        });
+    }
+
+    [Test]
+    public void ToContract_StadiumAttributesPeriodOpened_NullDimensions_MapsToNull()
+    {
+        var @event   = BuildPeriodOpenedEvent(dims: null);
+        var contract = (Contract.StadiumAttributesPeriodOpened)_sut.ToContract(@event);
+        Assert.That(contract.Dimensions, Is.Null);
+    }
+
+    [Test]
+    public void ToContract_StadiumAttributesPeriodOpened_NullPreviousPeriodClosedAt_MapsToNull()
+    {
+        var @event   = BuildPeriodOpenedEvent(previousPeriodClosedAt: null);
+        var contract = (Contract.StadiumAttributesPeriodOpened)_sut.ToContract(@event);
+        Assert.That(contract.PreviousPeriodClosedAt, Is.Null);
+    }
+
     // ── Unknown event type ────────────────────────────────────────────────────
 
     [Test]
@@ -333,7 +408,7 @@ public class StadiumOutboxEventMapperTests
             Name:                "Fenway Park",
             Location:            SomeLocation,
             OpenedOn:            new DateOnly(1912, 4, 20),
-            Type:                StadiumType.OpenAir,
+            RoofType:            RoofType.OpenAir,
             Orientation:         StadiumOrientation.NE,
             PlayingSurface:      PlayingSurfaceType.NaturalGrass,
             Elevation:           19,
@@ -341,6 +416,20 @@ public class StadiumOutboxEventMapperTests
             Dimensions:          dimensions ?? SomeDims,
             InitialExternalIds:  externalIds ?? Array.Empty<StadiumExternalId>(),
             OccurredAt:          Now);
+
+    private StadiumAttributesPeriodOpened BuildPeriodOpenedEvent(
+        FieldDimensions? dims               = null,
+        DateOnly? previousPeriodClosedAt    = null) =>
+        new(
+            StadiumId:              SomeStadiumId,
+            PeriodId:               StadiumAttributesPeriodId.New(),
+            EffectiveFrom:          new DateOnly(1970, 4, 1),
+            PreviousPeriodClosedAt: previousPeriodClosedAt,
+            PlayingSurface:         PlayingSurfaceType.NaturalGrass,
+            RoofType:               RoofType.OpenAir,
+            Capacity:               37755,
+            Dimensions:             dims,
+            OccurredAt:             Now);
 
     private StadiumAttributesUpdated BuildAttributesUpdatedEvent() =>
         new(

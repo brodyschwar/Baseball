@@ -4,6 +4,7 @@ using Grpc.Core;
 using Microsoft.Extensions.DependencyInjection;
 using StadiumService.Application.Abstractions.Messaging;
 using StadiumService.Application.Queries.Stadium.FindStadiumByExternalId;
+using StadiumService.Application.Queries.Stadium.GetStadiumAttributePeriods;
 using StadiumService.Application.Queries.Stadium.GetStadiumAttributesOn;
 using StadiumService.Application.Queries.Stadium.WasStadiumActiveOn;
 using StadiumService.Domain.ValueObjects;
@@ -16,12 +17,13 @@ namespace StadiumService.Presentation.GRPC.Stadium;
 
 public class StadiumQueryGrpcService(
     IServiceProvider _serviceProvider,
-    IValidator<GetStadiumByIdRequest>           _getByIdValidator,
-    IValidator<GetStadiumsByIdsRequest>          _getByIdsValidator,
-    IValidator<GetStadiumByExternalIdRequest>    _getByExternalIdValidator,
-    IValidator<WasStadiumActiveOnRequest>        _wasActiveValidator,
-    IValidator<GetAllStadiumsRequest>            _getAllValidator,
-    IValidator<GetStadiumAttributesOnRequest>    _getAttributesValidator)
+    IValidator<GetStadiumByIdRequest>               _getByIdValidator,
+    IValidator<GetStadiumsByIdsRequest>             _getByIdsValidator,
+    IValidator<GetStadiumByExternalIdRequest>       _getByExternalIdValidator,
+    IValidator<WasStadiumActiveOnRequest>           _wasActiveValidator,
+    IValidator<GetAllStadiumsRequest>               _getAllValidator,
+    IValidator<GetStadiumAttributesOnRequest>       _getAttributesValidator,
+    IValidator<GetStadiumAttributePeriodsRequest>   _getPeriodsValidator)
     : StadiumQueryService.StadiumQueryServiceBase
 {
     public override async Task<GetStadiumByIdResponse> GetStadiumById(
@@ -117,6 +119,31 @@ public class StadiumQueryGrpcService(
                 Dimensions     = attrs.Dimensions?.ToProto(),
             }
         };
+    }
+
+    public override async Task<GetStadiumAttributePeriodsResponse> GetStadiumAttributePeriods(
+        GetStadiumAttributePeriodsRequest request, ServerCallContext context)
+    {
+        _getPeriodsValidator.EnsureValid(request);
+        var query = new GetStadiumAttributePeriodsQuery(
+            StadiumId.FromGuid(Guid.Parse(request.StadiumId)));
+        var result = await Handler<GetStadiumAttributePeriodsQuery, IReadOnlyList<StadiumAttributePeriodResult>>()
+            .HandleAsync(query, context.CancellationToken);
+
+        if (result.IsError) throw result.Errors.ToRpcException();
+
+        var response = new GetStadiumAttributePeriodsResponse();
+        response.Periods.AddRange(result.Value.Select(p => new StadiumAttributePeriod
+        {
+            PeriodId       = p.PeriodId.ToString(),
+            EffectiveFrom  = p.EffectiveFrom.ToProtoDate(),
+            EffectiveTo    = p.EffectiveTo?.ToProtoDate(),
+            PlayingSurface = p.PlayingSurface.ToProto(),
+            Type           = p.RoofType.ToProto(),
+            Capacity       = p.Capacity,
+            Dimensions     = p.Dimensions?.ToProto(),
+        }));
+        return response;
     }
 
     private IQueryHandler<TQuery, TResponse> Handler<TQuery, TResponse>()

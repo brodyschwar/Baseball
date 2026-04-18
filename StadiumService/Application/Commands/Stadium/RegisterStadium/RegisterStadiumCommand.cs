@@ -8,7 +8,7 @@ public record RegisterStadiumCommand(
     string Name,
     Location Location,
     DateOnly OpenedOn,
-    StadiumType Type,
+    RoofType RoofType,
     StadiumOrientation Orientation,
     PlayingSurfaceType PlayingSurface,
     int Elevation,

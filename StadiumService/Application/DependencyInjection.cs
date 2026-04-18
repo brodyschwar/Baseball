@@ -5,6 +5,7 @@ using StadiumService.Application.Commands.Stadium.AssignStadiumExternalId;
 using StadiumService.Application.Commands.Stadium.CloseStadium;
 using StadiumService.Application.Commands.Stadium.RegisterStadium;
 using StadiumService.Application.Commands.Stadium.RemoveStadiumExternalId;
+using StadiumService.Application.Commands.Stadium.RecordStadiumAttributeChange;
 using StadiumService.Application.Commands.Stadium.UpdateStadiumAttributes;
 using StadiumService.Domain.ValueObjects;
 
@@ -20,6 +21,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICommandHandler<RegisterStadiumCommand, StadiumId>,        RegisterStadiumCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateStadiumAttributesCommand>,            UpdateStadiumAttributesCommandHandler>();
+        services.AddScoped<ICommandHandler<RecordStadiumAttributeChangeCommand>,      RecordStadiumAttributeChangeCommandHandler>();
         services.AddScoped<ICommandHandler<CloseStadiumCommand>,                       CloseStadiumCommandHandler>();
         services.AddScoped<ICommandHandler<AssignStadiumExternalIdCommand>,            AssignStadiumExternalIdCommandHandler>();
         services.AddScoped<ICommandHandler<RemoveStadiumExternalIdCommand>,            RemoveStadiumExternalIdCommandHandler>();
