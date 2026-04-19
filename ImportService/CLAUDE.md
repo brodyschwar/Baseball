@@ -289,6 +289,8 @@ When `true`, the worker runs a full Resolve pass before any Load call. If any ro
 | Script ID | Class | Purpose |
 |---|---|---|
 | `slow-counter` | `SlowCounterScript` | Test/demo script only. Counts items with configurable delay and failure rate. Parameters: `itemCount` (required int), `delayMs` (optional, default 200 ms), `failEvery` (optional, default 0 = no failures). |
+| `seamheads-stadiums` | `SeamheadsStadiumScript` | Imports stadiums from the Seamheads Ballpark Register (Parks.csv + ParkConfig.csv). Reads two CSV files from the server filesystem, diffs consecutive ParkConfig rows to produce minimal attribute periods, and calls `RegisterStadium` / `CloseStadium` on StadiumService. Parameters: `parksFilePath` (required string), `parkConfigFilePath` (required string), `defaultCountry` (optional, default `"USA"`), `defaultSurface` (optional, default `"NaturalGrass"`), `defaultRoofType` (optional, default `"OpenAir"`). |
+| `mlb-stats-api-players` | `MlbStatsApiPlayersScript` | Imports players from the MLB Stats API for a range of seasons. Fetches all players active in each season year, deduplicates across years by MLB player ID, and calls `RegisterPlayer` on PlayerService. Not CSV-based — no `EntityType` or `ImportSource` filter applies at the job level. Parameters: `seasonFrom` (required int), `seasonTo` (required int, inclusive). |
 
 ---
 
@@ -548,6 +550,51 @@ Worker polls every `ImportScriptRunnerOptions.PollingIntervalSeconds` (default: 
 
 SSE event types (JSON payload in `data:` field): `progress`, `step-started`, `step-completed`, `message`, `completed`, `failed`. Channel writes are best-effort; client disconnects are swallowed.
 
+### `seamheads-stadiums` Script
+
+Source: [Seamheads Ballpark Register](https://www.seamheads.com/ballparks/) — two CSV files downloaded from the project.
+
+**Input files:**
+- `Parks.csv` — one row per park: `park_id` (Retrosheet ID), `name`, `city`, `state`, open/close year.
+- `ParkConfig.csv` — one row per park-season: `park_id`, `year`, surface, roof type, capacity, dimensions (LF/LC/CF/RC/RF), orientation, elevation.
+
+**Step: `RegisterStadiumsStep`**
+1. Parse both files with CsvHelper.
+2. Group `ParkConfig` rows by `park_id`; sort by year ascending.
+3. Diff consecutive config rows — only emit a new attribute period when a field value changes. This produces the minimal `AttributePeriod[]` list required by `RegisterStadiumCommand`.
+4. For each park in `Parks.csv`:
+   - Validate opening date and elevation are present.
+   - Apply `ConflictMode`: `Blind` → `RegisterStadium` directly; `SkipExisting` / `FailOnConflict` → call `GetStadiumByExternalId(Retrosheet, park_id)` first.
+   - Issue `RegisterStadium` RPC with attribute periods, using `defaultCountry` / `defaultSurface` / `defaultRoofType` for any fields not present in `ParkConfig`.
+   - If `Parks.csv` has an END year: issue `CloseStadium` RPC immediately after registration.
+5. Log a warning for any `ParkConfig` row whose `park_id` has no matching entry in `Parks.csv`.
+6. Respects `FailureMode.StopOnFirstFailure`.
+
+**gRPC endpoints called:** `StadiumQueryService.GetStadiumByExternalId`, `StadiumCommandService.RegisterStadium`, `StadiumCommandService.CloseStadium`.
+
+---
+
+### `mlb-stats-api-players` Script
+
+Source: [MLB Stats API](https://statsapi.mlb.com) — public HTTP JSON API.
+
+**Step: `RegisterPlayersStep`**
+1. For each season year in `[seasonFrom, seasonTo]`, call `MlbStatsApiClient.GetPlayersForSeasonAsync(year)`.
+2. Deduplicate across years by MLB player ID — a player active in multiple seasons appears once.
+3. Validate required biographical fields: `birthDate`, `birthCity`, `birthCountry`. Skip (with warning) if missing.
+4. For each unique player:
+   - Apply `ConflictMode`: `Blind` → `RegisterPlayer` directly; `SkipExisting` / `FailOnConflict` → call `GetPlayerByExternalId(MlbStatsApi, playerId)` first. `UpdateExisting` is logged as a warning and falls back to skip.
+   - Issue `RegisterPlayer` RPC to PlayerService.
+5. Respects `FailureMode.StopOnFirstFailure`.
+
+This script does not use `ICsvParser` or the `IImportPipeline` framework — it fetches data directly from the external API inside the step. `EntityTypes` is empty (`[]`) because no `EntityType` enum value for `Player` exists; players are outside the CSV import pipeline's entity priority ordering.
+
+**gRPC endpoints called:** `PlayerQueryService.GetPlayerByExternalId`, `PlayerCommandService.RegisterPlayer`.
+
+**External HTTP client:** `MlbStatsApiClient` (typed `HttpClient`). Base URL configured under `ExternalApis:MlbStatsApi:BaseUrl` (default `https://statsapi.mlb.com`). Resilience: 3 retries with exponential backoff via `Microsoft.Extensions.Http.Resilience`.
+
+---
+
 ### CSV Parsing
 
 All parsers use **CsvHelper** with standard configuration:
@@ -566,8 +613,7 @@ Implementations live in `Infrastructure/Parsing/<Source>/`. Each parser owns an 
 
 `ICsvParserFactory.TryGetParser(entityType, source, out parser)` returns `false` (not throws) when no parser is registered for that combination → `Error.Validation` in the command handler.
 
-**Currently implemented parsers:**
-- `RetrosheetStadiumParser` → `StadiumRowDto`
+**Currently implemented parsers:** None. No concrete `ICsvParser<T>` implementations exist yet.
 
 ### Stadium CSV Specification
 
@@ -597,14 +643,6 @@ Stadium uses **Pattern 1** (flat entity). One row per stadium.
 
 **Dimension consistency rule:** Either all three of `dim_lf`, `dim_cf`, `dim_rf` are empty, or all three are non-empty. Partial set = parse error.
 
-**`StadiumImportPipeline` behaviour:**
-- `Blind` → `CreateAction(RegisterStadiumCommand{...})` immediately.
-- `SkipExisting`/`UpdateExisting`/`FailOnConflict` → call `GetStadiumByExternalId(source, externalId)`.
-  - Not found → `CreateAction`.
-  - Found + `SkipExisting` → `SkipAction`.
-  - Found + `UpdateExisting` → `UpdateAction(UpdateStadiumCommand{...})`.
-  - Found + `FailOnConflict` → `FailAction("Conflict: stadium already exists")`.
-- `LoadAsync` on `CreateAction` → `RegisterStadium` RPC, then `AssignStadiumExternalId` for each non-primary external ID column that is non-empty.
 
 ### CSV Format Taxonomy
 
