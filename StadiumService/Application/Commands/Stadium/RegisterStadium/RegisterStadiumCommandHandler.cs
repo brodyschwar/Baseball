@@ -22,10 +22,7 @@ public class RegisterStadiumCommandHandler(
             command.OpenedOn,
             command.Orientation,
             command.Elevation,
-            command.PlayingSurface,
-            command.RoofType,
-            command.Capacity,
-            command.Dimensions,
+            command.AttributePeriods,
             command.InitialExternalIds,
             _timeProvider);
         if (registerResult.IsError) return registerResult.Errors;

@@ -8,10 +8,7 @@ public record RegisterStadiumCommand(
     string Name,
     Location Location,
     DateOnly OpenedOn,
-    RoofType RoofType,
     StadiumOrientation Orientation,
-    PlayingSurfaceType PlayingSurface,
     int Elevation,
-    int? Capacity,
-    FieldDimensions? Dimensions,
+    IReadOnlyList<AttributePeriodInput> AttributePeriods,
     IReadOnlyList<StadiumExternalId> InitialExternalIds) : ICommand<StadiumId>;

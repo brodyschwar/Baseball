@@ -12,6 +12,7 @@ using StadiumService.Application.Commands.Stadium.UpdateStadiumAttributes;
 using StadiumService.Domain.ValueObjects;
 using StadiumService.Presentation.Extensions;
 using DomainExternalId = StadiumService.Domain.ValueObjects.StadiumExternalId;
+using DomainPeriodInput = StadiumService.Domain.ValueObjects.AttributePeriodInput;
 
 namespace StadiumService.Presentation.GRPC.Stadium;
 
@@ -31,15 +32,19 @@ public class StadiumCommandGrpcService(
         _registerValidator.EnsureValid(request);
 
         var command = new RegisterStadiumCommand(
-            Name:              request.Name,
-            Location:          request.Location.ToDomain(),
-            OpenedOn:          request.OpenedOn.ToDateOnly(),
-            RoofType:          request.Type.ToDomain(),
-            Orientation:       request.Orientation.ToDomain(),
-            PlayingSurface:    request.PlayingSurface.ToDomain(),
-            Elevation:         request.Elevation,
-            Capacity:          request.Capacity,
-            Dimensions:        request.Dimensions?.ToDomain(),
+            Name:             request.Name,
+            Location:         request.Location.ToDomain(),
+            OpenedOn:         request.OpenedOn.ToDateOnly(),
+            Orientation:      request.Orientation.ToDomain(),
+            Elevation:        request.Elevation,
+            AttributePeriods: request.AttributePeriods
+                .Select(p => new DomainPeriodInput(
+                    p.EffectiveFrom.ToDateOnly(),
+                    p.PlayingSurface.ToDomain(),
+                    p.Type.ToDomain(),
+                    p.Capacity,
+                    p.Dimensions?.ToDomain()))
+                .ToList(),
             InitialExternalIds: request.InitialExternalIds
                 .Select(e => new DomainExternalId(e.Source.ToDomain(), e.Value))
                 .ToList());

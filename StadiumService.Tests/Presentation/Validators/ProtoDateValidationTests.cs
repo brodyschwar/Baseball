@@ -6,22 +6,30 @@ namespace StadiumServiceTests.Presentation.Validators;
 [TestFixture]
 public class ProtoDateValidationTests
 {
+    private static RegisterStadiumRequest MakeRegisterRequest(Date openedOn) =>
+        new()
+        {
+            Name = "Test Stadium",
+            Location = new Location { City = "Denver", Country = "USA" },
+            OpenedOn = openedOn,
+            Orientation = StadiumOrientation.N,
+            Elevation = 100,
+            AttributePeriods =
+            {
+                new RegisterStadiumAttributePeriodInput
+                {
+                    EffectiveFrom = openedOn,
+                    PlayingSurface = PlayingSurfaceType.NaturalGrass,
+                    Type = StadiumType.OpenAir
+                }
+            }
+        };
+
     [Test]
     public void RegisterStadiumRequest_WithMonthOutOfRange_FailsValidation()
     {
         var validator = new RegisterStadiumRequestValidator();
-        var request = new RegisterStadiumRequest
-        {
-            Name = "Test Stadium",
-            Location = new Location { City = "Denver", Country = "USA" },
-            OpenedOn = new Date { Year = 2023, Month = 13, Day = 1 },
-            Type = StadiumType.OpenAir,
-            Orientation = StadiumOrientation.N,
-            PlayingSurface = PlayingSurfaceType.NaturalGrass,
-            Elevation = 100
-        };
-
-        var result = validator.Validate(request);
+        var result = validator.Validate(MakeRegisterRequest(new Date { Year = 2023, Month = 13, Day = 1 }));
 
         Assert.That(result.IsValid, Is.False);
         Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("valid calendar date")), Is.True);
@@ -31,18 +39,7 @@ public class ProtoDateValidationTests
     public void RegisterStadiumRequest_WithZeroMonth_FailsValidation()
     {
         var validator = new RegisterStadiumRequestValidator();
-        var request = new RegisterStadiumRequest
-        {
-            Name = "Test Stadium",
-            Location = new Location { City = "Denver", Country = "USA" },
-            OpenedOn = new Date { Year = 2023, Month = 0, Day = 1 },
-            Type = StadiumType.OpenAir,
-            Orientation = StadiumOrientation.N,
-            PlayingSurface = PlayingSurfaceType.NaturalGrass,
-            Elevation = 100
-        };
-
-        var result = validator.Validate(request);
+        var result = validator.Validate(MakeRegisterRequest(new Date { Year = 2023, Month = 0, Day = 1 }));
 
         Assert.That(result.IsValid, Is.False);
         Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("valid calendar date")), Is.True);
@@ -52,18 +49,7 @@ public class ProtoDateValidationTests
     public void RegisterStadiumRequest_WithValidDate_PassesCalendarDateValidation()
     {
         var validator = new RegisterStadiumRequestValidator();
-        var request = new RegisterStadiumRequest
-        {
-            Name = "Test Stadium",
-            Location = new Location { City = "Denver", Country = "USA" },
-            OpenedOn = new Date { Year = 2023, Month = 6, Day = 15 },
-            Type = StadiumType.OpenAir,
-            Orientation = StadiumOrientation.N,
-            PlayingSurface = PlayingSurfaceType.NaturalGrass,
-            Elevation = 100
-        };
-
-        var result = validator.Validate(request);
+        var result = validator.Validate(MakeRegisterRequest(new Date { Year = 2023, Month = 6, Day = 15 }));
 
         Assert.That(result.Errors.Any(e => e.ErrorMessage.Contains("valid calendar date")), Is.False);
     }

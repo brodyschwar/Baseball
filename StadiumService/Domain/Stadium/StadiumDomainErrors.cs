@@ -48,6 +48,18 @@ public static class StadiumDomainErrors
             $"No external id from source {source} is assigned to this stadium.");
 
     // ── Attribute period ──────────────────────────────────────────────────────
+    public static Error AttributePeriodsCannotBeEmpty =>
+        Error.Validation("Stadium.AttributePeriodsCannotBeEmpty",
+            "At least one attribute period must be provided when registering a stadium.");
+
+    public static Error FirstPeriodMustStartOnOpeningDate =>
+        Error.Validation("Stadium.FirstPeriodMustStartOnOpeningDate",
+            "The first attribute period's effective-from date must equal the stadium's opening date.");
+
+    public static Error AttributePeriodsMustBeStrictlyAscending =>
+        Error.Validation("Stadium.AttributePeriodsMustBeStrictlyAscending",
+            "Attribute periods must be ordered by effective-from ascending with no duplicate dates.");
+
     public static Error AttributePeriodEffectiveDateTooEarly =>
         Error.Validation(
             "Stadium.AttributePeriodEffectiveDateTooEarly",

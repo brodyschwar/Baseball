@@ -5,6 +5,7 @@ using StadiumService.Application.Abstractions.Repositories;
 using StadiumService.Application.Commands.Stadium.RegisterStadium;
 using StadiumService.Domain.Enums;
 using StadiumService.Domain.ValueObjects;
+using AttributePeriodInput = StadiumService.Domain.ValueObjects.AttributePeriodInput;
 using DomainStadium = StadiumService.Domain.Stadium.Stadium;
 
 namespace StadiumServiceTests.Application.Stadium;
@@ -32,18 +33,21 @@ public class RegisterStadiumCommandHandlerTests
         _sut = new RegisterStadiumCommandHandler(_repo.Object, _uow.Object, _timeProvider);
     }
 
+    private static readonly DateOnly FenwayOpened = new(1912, 4, 20);
+
     private static RegisterStadiumCommand FenwayCommand(
         IReadOnlyList<StadiumExternalId>? externalIds = null) =>
         new(
-            Name:              "Fenway Park",
-            Location:          Location.WithState("Boston", "MA", "USA"),
-            OpenedOn:          new DateOnly(1912, 4, 20),
-            RoofType:          RoofType.OpenAir,
-            Orientation:       StadiumOrientation.NE,
-            PlayingSurface:    PlayingSurfaceType.NaturalGrass,
-            Elevation:         19,
-            Capacity:          37755,
-            Dimensions:        new FieldDimensions(310, 420, 302),
+            Name:        "Fenway Park",
+            Location:    Location.WithState("Boston", "MA", "USA"),
+            OpenedOn:    FenwayOpened,
+            Orientation: StadiumOrientation.NE,
+            Elevation:   19,
+            AttributePeriods:
+            [
+                new AttributePeriodInput(FenwayOpened, PlayingSurfaceType.NaturalGrass, RoofType.OpenAir,
+                    Capacity: 37755, Dimensions: new FieldDimensions(310, 420, 302))
+            ],
             InitialExternalIds: externalIds ?? Array.Empty<StadiumExternalId>());
 
     [Test]
@@ -68,15 +72,15 @@ public class RegisterStadiumCommandHandlerTests
     public async Task HandleAsync_ShouldReturnValidationError_WhenNameIsEmpty()
     {
         var command = new RegisterStadiumCommand(
-            Name:              string.Empty,
-            Location:          Location.WithState("Boston", "MA", "USA"),
-            OpenedOn:          new DateOnly(1912, 4, 20),
-            RoofType:          RoofType.OpenAir,
-            Orientation:       StadiumOrientation.NE,
-            PlayingSurface:    PlayingSurfaceType.NaturalGrass,
-            Elevation:         19,
-            Capacity:          null,
-            Dimensions:        null,
+            Name:        string.Empty,
+            Location:    Location.WithState("Boston", "MA", "USA"),
+            OpenedOn:    FenwayOpened,
+            Orientation: StadiumOrientation.NE,
+            Elevation:   19,
+            AttributePeriods:
+            [
+                new AttributePeriodInput(FenwayOpened, PlayingSurfaceType.NaturalGrass, RoofType.OpenAir, null, null)
+            ],
             InitialExternalIds: Array.Empty<StadiumExternalId>());
 
         var result = await _sut.HandleAsync(command);
@@ -118,15 +122,15 @@ public class RegisterStadiumCommandHandlerTests
     public async Task HandleAsync_ShouldNotCommit_WhenDomainRegistrationFails()
     {
         var command = new RegisterStadiumCommand(
-            Name:              "X",
-            Location:          Location.WithState("Boston", "MA", "USA"),
-            OpenedOn:          new DateOnly(1912, 4, 20),
-            RoofType:          RoofType.OpenAir,
-            Orientation:       StadiumOrientation.NE,
-            PlayingSurface:    PlayingSurfaceType.NaturalGrass,
-            Elevation:         99999, // out of range
-            Capacity:          null,
-            Dimensions:        null,
+            Name:        "X",
+            Location:    Location.WithState("Boston", "MA", "USA"),
+            OpenedOn:    FenwayOpened,
+            Orientation: StadiumOrientation.NE,
+            Elevation:   99999, // out of range
+            AttributePeriods:
+            [
+                new AttributePeriodInput(FenwayOpened, PlayingSurfaceType.NaturalGrass, RoofType.OpenAir, null, null)
+            ],
             InitialExternalIds: Array.Empty<StadiumExternalId>());
 
         var result = await _sut.HandleAsync(command);

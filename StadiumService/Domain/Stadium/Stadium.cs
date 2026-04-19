@@ -60,9 +60,12 @@ public class Stadium : AggregateRoot<StadiumId>
     // ── Factories ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Registers a brand-new stadium. Validates required attributes and seeds the first
-    /// <see cref="StadiumAttributesPeriod"/> effective from <paramref name="openedOn"/>.
-    /// Raises <see cref="StadiumRegistered"/> with the full initial snapshot.
+    /// Registers a brand-new stadium with a full historical attribute period list.
+    /// The first period's <see cref="AttributePeriodInput.EffectiveFrom"/> must equal
+    /// <paramref name="openedOn"/>. Periods must be strictly ascending by effective-from
+    /// with no duplicates.
+    /// Raises <see cref="StadiumRegistered"/> (snapshot of the first period) and
+    /// <see cref="StadiumAttributesPeriodOpened"/> for each period in the list.
     /// </summary>
     public static ErrorOr<Stadium> Register(
         string name,
@@ -70,10 +73,7 @@ public class Stadium : AggregateRoot<StadiumId>
         DateOnly openedOn,
         StadiumOrientation orientation,
         int elevation,
-        PlayingSurfaceType playingSurface,
-        RoofType roofType,
-        int? capacity = null,
-        FieldDimensions? dimensions = null,
+        IReadOnlyList<AttributePeriodInput> attributePeriods,
         IEnumerable<StadiumExternalId>? initialExternalIds = null,
         TimeProvider? timeProvider = null)
     {
@@ -83,20 +83,35 @@ public class Stadium : AggregateRoot<StadiumId>
             return StadiumDomainErrors.NameTooLong;
         if (elevation < -1400 || elevation > 15000)
             return StadiumDomainErrors.ElevationOutOfRange;
-        if (capacity.HasValue && capacity.Value <= 0)
-            return StadiumDomainErrors.CapacityMustBePositive;
+
+        if (attributePeriods.Count == 0)
+            return StadiumDomainErrors.AttributePeriodsCannotBeEmpty;
+        if (attributePeriods[0].EffectiveFrom != openedOn)
+            return StadiumDomainErrors.FirstPeriodMustStartOnOpeningDate;
+        for (var i = 1; i < attributePeriods.Count; i++)
+        {
+            if (attributePeriods[i].EffectiveFrom <= attributePeriods[i - 1].EffectiveFrom)
+                return StadiumDomainErrors.AttributePeriodsMustBeStrictlyAscending;
+        }
+        foreach (var p in attributePeriods)
+        {
+            if (p.Capacity.HasValue && p.Capacity.Value <= 0)
+                return StadiumDomainErrors.CapacityMustBePositive;
+        }
 
         var seedIds = (initialExternalIds ?? Array.Empty<StadiumExternalId>()).ToList();
         EnsureNoDuplicateExternalIdSources(seedIds);
 
-        var initialPeriod = new StadiumAttributesPeriod(
-            StadiumAttributesPeriodId.New(),
-            playingSurface,
-            roofType,
-            capacity,
-            dimensions,
-            openedOn,
-            effectiveTo: null);
+        var periods = attributePeriods
+            .Select((p, i) => new StadiumAttributesPeriod(
+                StadiumAttributesPeriodId.New(),
+                p.PlayingSurface,
+                p.RoofType,
+                p.Capacity,
+                p.Dimensions,
+                p.EffectiveFrom,
+                effectiveTo: i + 1 < attributePeriods.Count ? attributePeriods[i + 1].EffectiveFrom : (DateOnly?)null))
+            .ToList();
 
         var stadium = new Stadium(
             StadiumId.New(),
@@ -106,22 +121,39 @@ public class Stadium : AggregateRoot<StadiumId>
             closedOn: null,
             orientation,
             elevation,
-            new[] { initialPeriod },
+            periods,
             seedIds);
+
+        var now   = (timeProvider ?? TimeProvider.System).GetUtcNow();
+        var first = attributePeriods[0];
 
         stadium.Raise(new StadiumRegistered(
             stadium.Id,
             stadium.Name,
             stadium.Location,
             stadium.OpenedOn,
-            roofType,
+            first.RoofType,
             orientation,
-            playingSurface,
+            first.PlayingSurface,
             elevation,
-            capacity,
-            dimensions,
+            first.Capacity,
+            first.Dimensions,
             seedIds.AsReadOnly(),
-            (timeProvider ?? TimeProvider.System).GetUtcNow()));
+            now));
+
+        for (var i = 0; i < periods.Count; i++)
+        {
+            stadium.Raise(new StadiumAttributesPeriodOpened(
+                stadium.Id,
+                periods[i].Id,
+                periods[i].EffectiveFrom,
+                PreviousPeriodClosedAt: i > 0 ? periods[i].EffectiveFrom : (DateOnly?)null,
+                attributePeriods[i].PlayingSurface,
+                attributePeriods[i].RoofType,
+                attributePeriods[i].Capacity,
+                attributePeriods[i].Dimensions,
+                now));
+        }
 
         return stadium;
     }
