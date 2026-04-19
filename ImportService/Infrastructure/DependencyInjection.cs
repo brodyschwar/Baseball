@@ -18,7 +18,12 @@ using ImportService.Infrastructure.Persistence.Mappers;
 using ImportService.Infrastructure.Persistence.PersistenceModels;
 using ImportService.Infrastructure.Pipeline;
 using ImportService.Infrastructure.Repositories;
+using Baseball.Contracts.Player.V1;
+using Baseball.Contracts.Stadium.V1;
+using ImportService.Infrastructure.ExternalApis.MlbStatsApi;
 using ImportService.Infrastructure.Scripts;
+using ImportService.Infrastructure.Scripts.Definitions.MlbStatsApiPlayers;
+using ImportService.Infrastructure.Scripts.Definitions.SeamheadsStadium;
 using ImportService.Infrastructure.Scripts.Definitions.SlowCounterScript;
 using Microsoft.EntityFrameworkCore;
 
@@ -78,10 +83,36 @@ public static class DependencyInjection
         services.AddSingleton<IImportPipelineDispatcher>(sp =>
             new ImportPipelineDispatcher(sp.GetServices<IPipelineDispatchEntry>()));
 
+        // ── gRPC clients ───────────────────────────────────────────────────────
+        var playerGrpcAddress = configuration["ServiceEndpoints:PlayerService"]
+            ?? "http://localhost:5200";
+
+        services.AddGrpcClient<PlayerCommandService.PlayerCommandServiceClient>(o =>
+            o.Address = new Uri(playerGrpcAddress));
+        services.AddGrpcClient<PlayerQueryService.PlayerQueryServiceClient>(o =>
+            o.Address = new Uri(playerGrpcAddress));
+
+        var stadiumGrpcAddress = configuration["ServiceEndpoints:StadiumService"]
+            ?? "http://localhost:5400";
+
+        services.AddGrpcClient<StadiumCommandService.StadiumCommandServiceClient>(o =>
+            o.Address = new Uri(stadiumGrpcAddress));
+        services.AddGrpcClient<StadiumQueryService.StadiumQueryServiceClient>(o =>
+            o.Address = new Uri(stadiumGrpcAddress));
+
+        // ── External API HTTP clients ──────────────────────────────────────────
+        var mlbStatsApiBaseUrl = configuration["ExternalApis:MlbStatsApi:BaseUrl"]
+            ?? "https://statsapi.mlb.com";
+
+        services.AddHttpClient<MlbStatsApiClient>(c =>
+            c.BaseAddress = new Uri(mlbStatsApiBaseUrl));
+
         // ── Scripts Infrastructure ─────────────────────────────────────────────
         // IImportScript implementations are registered individually as the interface
         // so IEnumerable<IImportScript> resolves all of them for the registry.
         services.AddSingleton<IImportScript, SlowCounterScript>();
+        services.AddSingleton<IImportScript, SeamheadsStadiumScript>();
+        services.AddSingleton<IImportScript, MlbStatsApiPlayersScript>();
 
         services.AddSingleton<IImportScriptRegistry, ImportScriptRegistry>();
         services.AddSingleton<IParameterValidator, ParameterValidator>();

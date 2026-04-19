@@ -22,9 +22,6 @@ public class RegisterStadiumRequestValidator : AbstractValidator<RegisterStadium
             .Must(d => !d.IsUnset()).WithMessage("opened_on is required.")
             .Must(d => d.IsValidCalendarDate()).WithMessage("opened_on must be a valid calendar date.");
 
-        RuleFor(r => r.Orientation)
-            .NotEqual(StadiumOrientation.Unspecified).WithMessage("orientation must be specified.");
-
         RuleFor(r => r.Elevation)
             .InclusiveBetween(-1400, 15000)
             .WithMessage("elevation must be between -1400 and 15000 feet.");

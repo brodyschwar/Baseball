@@ -7,6 +7,7 @@ namespace StadiumService.Domain.Enums;
 /// </summary>
 public enum StadiumOrientation
 {
+    Unspecified = 0,
     N  = 1,
     NE = 2,
     E  = 3,

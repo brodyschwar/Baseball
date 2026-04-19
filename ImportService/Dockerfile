@@ -14,7 +14,13 @@ WORKDIR /src
 
 COPY nuget.config ./
 COPY ImportService/ImportService.csproj ImportService/
-RUN dotnet restore ImportService/ImportService.csproj
+
+# Restore. The PAT is mounted as a build secret and exported into the env so
+# the %GITHUB_TOKEN% interpolation in nuget.config resolves. The secret never
+# lands in an image layer.
+RUN --mount=type=secret,id=github_token,required=true \
+    GITHUB_TOKEN="$(cat /run/secrets/github_token)" \
+    dotnet restore ImportService/ImportService.csproj
 
 COPY ImportService/ ImportService/
 RUN dotnet publish ImportService/ImportService.csproj \
@@ -26,6 +32,11 @@ RUN dotnet publish ImportService/ImportService.csproj \
 # ─────────────────────────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
+
+# gRPC's native library loader looks for libgssapi_krb5.so.2 (Kerberos/GSSAPI).
+# We don't use Kerberos auth but installing the package silences the startup warning.
+RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 
 USER $APP_UID
 

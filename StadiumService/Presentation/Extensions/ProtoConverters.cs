@@ -83,6 +83,7 @@ public static class ProtoConverters
 
     public static StadiumOrientation ToDomain(this Proto.StadiumOrientation proto) => proto switch
     {
+        Proto.StadiumOrientation.Unspecified => StadiumOrientation.Unspecified,
         Proto.StadiumOrientation.N  => StadiumOrientation.N,
         Proto.StadiumOrientation.Ne => StadiumOrientation.NE,
         Proto.StadiumOrientation.E  => StadiumOrientation.E,
@@ -91,11 +92,12 @@ public static class ProtoConverters
         Proto.StadiumOrientation.Sw => StadiumOrientation.SW,
         Proto.StadiumOrientation.W  => StadiumOrientation.W,
         Proto.StadiumOrientation.Nw => StadiumOrientation.NW,
-        _ => throw new ArgumentOutOfRangeException(nameof(proto), proto, "Unspecified stadium orientation.")
+        _ => StadiumOrientation.Unspecified
     };
 
     public static Proto.StadiumOrientation ToProto(this StadiumOrientation domain) => domain switch
     {
+        StadiumOrientation.Unspecified => Proto.StadiumOrientation.Unspecified,
         StadiumOrientation.N  => Proto.StadiumOrientation.N,
         StadiumOrientation.NE => Proto.StadiumOrientation.Ne,
         StadiumOrientation.E  => Proto.StadiumOrientation.E,

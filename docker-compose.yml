@@ -186,6 +186,8 @@ services:
     build:
       context: .
       dockerfile: ImportService/Dockerfile
+      secrets:
+        - github_token
     container_name: baseball-import-service
     restart: unless-stopped
     depends_on:
@@ -197,6 +199,12 @@ services:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=baseball_imports;Username=postgres;Password=postgres"
       ImportPolling__PollingIntervalSeconds: "5"
       ImportPolling__BatchSize: "50"
+      ServiceEndpoints__PlayerService: "http://player-service:5200"
+      ServiceEndpoints__StadiumService: "http://stadium-service:5400"
+    volumes:
+      # Drop CSV files into ./data/seamheads/ on your host; they appear at
+      # /data/seamheads/ inside the container for use as script file paths.
+      - ./data/seamheads:/data/seamheads:ro
     ports:
       - "5067:8080"
 
