@@ -321,7 +321,7 @@ gRPC service: `baseball.stadium.v1.StadiumCommandService`
 
 ### `RegisterStadium`
 
-Creates a new stadium. Returns the server-generated `stadium_id`. Seeds the first `StadiumAttributesPeriod` effective from `opened_on`. Immutable fields (`location`, `opened_on`, `orientation`, `elevation`) cannot be changed after registration. Physical attributes (`type`, `playing_surface`, `capacity`, `dimensions`) are mutable via `RecordStadiumAttributeChange`.
+Creates a new stadium. Returns the server-generated `stadium_id`. Seeds all provided `StadiumAttributesPeriod` entries at registration time. Immutable fields (`location`, `opened_on`, `orientation`, `elevation`) cannot be changed after registration. Physical attributes (`type`, `playing_surface`, `capacity`, `dimensions`) within any period are mutable going forward via `RecordStadiumAttributeChange`.
 
 **gRPC:** `/baseball.stadium.v1.StadiumCommandService/RegisterStadium`
 **HTTP:** `POST /api/v1/stadiums`
@@ -332,24 +332,29 @@ Creates a new stadium. Returns the server-generated `stadium_id`. Seeds the firs
   "name": "Coors Field",
   "location": { "city": "Denver", "state": "CO", "country": "USA" },
   "opened_on": { "year": 1995, "month": 4, "day": 26 },
-  "type": "STADIUM_TYPE_OPEN_AIR",
   "orientation": "STADIUM_ORIENTATION_NE",
-  "playing_surface": "PLAYING_SURFACE_TYPE_NATURAL_GRASS",
   "elevation": 5280,
-  "capacity": 50144,
-  "dimensions": {
-    "left_field": 347,
-    "left_center": 390,
-    "center": 415,
-    "right_center": 375,
-    "right_field": 350
-  },
+  "attribute_periods": [
+    {
+      "effective_from": { "year": 1995, "month": 4, "day": 26 },
+      "type": "STADIUM_TYPE_OPEN_AIR",
+      "playing_surface": "PLAYING_SURFACE_TYPE_NATURAL_GRASS",
+      "capacity": 50144,
+      "dimensions": {
+        "left_field": 347,
+        "left_center": 390,
+        "center": 415,
+        "right_center": 375,
+        "right_field": 350
+      }
+    }
+  ],
   "initial_external_ids": [
     { "source": "STADIUM_EXTERNAL_ID_SOURCE_MLB_STATS_API", "value": "19" }
   ]
 }
 ```
-`capacity`, `dimensions`, and `initial_external_ids` are optional.
+`attribute_periods` must contain at least one entry; the first entry's `effective_from` must equal `opened_on`; entries must be strictly ascending by `effective_from`. Within each period, `capacity` and `dimensions` are optional. `initial_external_ids` is optional.
 
 **Response:**
 ```json

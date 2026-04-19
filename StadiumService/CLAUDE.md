@@ -74,7 +74,7 @@ Stadium (AggregateRoot<StadiumId>)
 ```
 
 **Factory methods:**
-- `Stadium.Register(...)` — creates the aggregate and seeds the first `StadiumAttributesPeriod` (effective from `openedOn`). Raises `StadiumRegistered` + `StadiumAttributesPeriodOpened`.
+- `Stadium.Register(...)` — creates the aggregate and seeds all provided `StadiumAttributesPeriod` entries (first entry must have `EffectiveFrom == openedOn`; entries must be strictly ascending). Raises `StadiumRegistered` + `StadiumAttributesPeriodOpened` (one per period).
 - `Stadium.Rehydrate(StadiumId, ..., IEnumerable<StadiumAttributesPeriod>, IEnumerable<StadiumExternalId>)` — reconstructs from persisted state with the full period collection. No events raised.
 - `Stadium.Rehydrate(StadiumId, ..., RoofType, PlayingSurfaceType, int?, FieldDimensions?, ...)` — backward-compatible overload that constructs a single open period from flat attribute columns (used for pre-period data migration scenarios).
 
@@ -218,14 +218,14 @@ Stadium identity resolution is **deterministic only** — no fuzzy name search. 
 
 | Command | Notes |
 |---|---|
-| `RegisterStadium` | `name`, `location`, `openedOn`, `roofType`, `orientation`, `playingSurface`, `elevation`, `capacity?`, `dimensions?`, `initialExternalIds?`. Seeds first `StadiumAttributesPeriod` effective from `openedOn`. Raises `StadiumRegistered` + `StadiumAttributesPeriodOpened`. |
+| `RegisterStadium` | `name`, `location`, `openedOn`, `orientation`, `elevation`, `attributePeriods` (list), `initialExternalIds?`. Seeds all provided `StadiumAttributesPeriod` entries; first entry's `effectiveFrom` must equal `openedOn`; entries must be strictly ascending. Raises `StadiumRegistered` + `StadiumAttributesPeriodOpened` (once per seeded period). |
 | `UpdateStadiumAttributes` | `(stadiumId, name?)`. Name-only mutation. At least one field must be provided. Raises `StadiumAttributesUpdated`. |
 | `RecordStadiumAttributeChange` | `(stadiumId, effectiveFrom, playingSurface, roofType, capacity?, dimensions?)`. Closes current open period; opens new period from `effectiveFrom`. Invariants: `effectiveFrom > currentOpen.EffectiveFrom`; `effectiveFrom >= openedOn`; if closed, `effectiveFrom < closedOn`. Raises `StadiumAttributesPeriodOpened`. |
 | `CloseStadium` | `(stadiumId, closedOn)`. Invariants: `closedOn > openedOn`; must not already be closed. Raises `StadiumClosed`. |
 | `AssignStadiumExternalId` | `(stadiumId, source, value)`. Conflict if `(source, value)` already exists on any other stadium. Idempotent on exact `(source, value)` match on this stadium. Raises `StadiumExternalIdAssigned`. |
 | `RemoveStadiumExternalId` | `(stadiumId, source)`. Idempotent if source not assigned. Raises `StadiumExternalIdRemoved`. |
 
-**`RegisterStadium` invariants:** `name` non-empty, max 200 chars; `location.city` and `location.country` non-empty; `elevation` in `[-1400, 15000]`; `capacity` (if provided) positive; `dimensions` (if provided): `leftField`, `center`, `rightField` positive, `leftCenter`/`rightCenter` positive when provided; `initialExternalIds` no duplicate `Source` values.
+**`RegisterStadium` invariants:** `name` non-empty, max 200 chars; `location.city` and `location.country` non-empty; `elevation` in `[-1400, 15000]`; `attributePeriods` must be non-empty; first entry's `effectiveFrom` must equal `openedOn`; entries must be strictly ascending by `effectiveFrom`; within each period: `capacity` (if provided) positive; `dimensions` (if provided): `leftField`, `center`, `rightField` positive, `leftCenter`/`rightCenter` positive when provided; `initialExternalIds` no duplicate `Source` values.
 
 **`UpdateStadiumAttributes` invariants:** At least one field must be provided. `name`, if provided, must be non-empty, max 200 chars. Cannot change immutable fields (`Location`, `OpenedOn`, `Orientation`, `Elevation`).
 
