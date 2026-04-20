@@ -11,7 +11,7 @@ internal static class ImportJobBuilder
 
     /// <summary>Creates a Pending job with 3 rows.</summary>
     internal static ImportJob Pending(
-        EntityType entityType = EntityType.League,
+        EntityType entityType = EntityType.Team,
         ImportSource source = ImportSource.Retrosheet,
         int totalRows = 3,
         ConflictMode conflictMode = ConflictMode.SkipExisting,
@@ -21,7 +21,7 @@ internal static class ImportJobBuilder
 
     /// <summary>Creates a Pending all-or-nothing job.</summary>
     internal static ImportJob AllOrNothingPending(
-        EntityType entityType = EntityType.League,
+        EntityType entityType = EntityType.Team,
         int totalRows = 3) =>
         ImportJob.Create("leagues.csv", entityType, ImportSource.Retrosheet, totalRows,
             ConflictMode.SkipExisting, FailureMode.ContinueOnError, allOrNothing: true, DefaultClock);

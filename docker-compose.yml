@@ -201,6 +201,7 @@ services:
       ImportPolling__BatchSize: "50"
       ServiceEndpoints__PlayerService: "http://player-service:5200"
       ServiceEndpoints__StadiumService: "http://stadium-service:5400"
+      ServiceEndpoints__TeamService: "http://team-service:5300"
     volumes:
       # Drop CSV files into ./data/seamheads/ on your host; they appear at
       # /data/seamheads/ inside the container for use as script file paths.

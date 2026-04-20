@@ -1,5 +1,6 @@
 using ErrorOr;
 using ImportService.Application.Abstractions.Repositories;
+using ImportService.Application.Abstractions.Scripts;
 using ImportService.Application.Commands.CancelImportScriptRun;
 using ImportService.Application.Errors;
 using ImportService.Domain.Enums;
@@ -16,15 +17,15 @@ public class CancelImportScriptRunCommandHandlerTests
         new(new DateTimeOffset(2025, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
     private Mock<IImportScriptRunRepository> _runRepo;
-    private Mock<IUnitOfWork> _unitOfWork;
+    private Mock<IImportScriptCancellationRegistry> _cancellationRegistry;
     private CancelImportScriptRunCommandHandler _sut;
 
     [SetUp]
     public void SetUp()
     {
         _runRepo = new Mock<IImportScriptRunRepository>();
-        _unitOfWork = new Mock<IUnitOfWork>();
-        _sut = new CancelImportScriptRunCommandHandler(_runRepo.Object, _unitOfWork.Object, Clock);
+        _cancellationRegistry = new Mock<IImportScriptCancellationRegistry>();
+        _sut = new CancelImportScriptRunCommandHandler(_runRepo.Object, _cancellationRegistry.Object);
     }
 
     [Test]
@@ -55,33 +56,16 @@ public class CancelImportScriptRunCommandHandlerTests
     }
 
     [Test]
-    public async Task HandleAsync_WhenRunIsRunning_CancelsAndCommits()
+    public async Task HandleAsync_WhenRunIsRunning_SignalsCancellation()
     {
         var run = ImportScriptRunBuilder.Running();
         _runRepo.Setup(r => r.GetByIdAsync(run.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(run);
-        _unitOfWork.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success);
 
         var result = await _sut.HandleAsync(new CancelImportScriptRunCommand(run.Id));
 
         Assert.That(result.IsError, Is.False);
-        Assert.That(run.Status, Is.EqualTo(ImportScriptRunStatus.Cancelled));
-        _runRepo.Verify(r => r.Update(run), Times.Once);
-        _unitOfWork.Verify(u => u.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _cancellationRegistry.Verify(c => c.TryCancel(run.Id), Times.Once);
     }
 
-    [Test]
-    public async Task HandleAsync_WhenCommitFails_ReturnsErrors()
-    {
-        var run = ImportScriptRunBuilder.Running();
-        _runRepo.Setup(r => r.GetByIdAsync(run.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(run);
-        _unitOfWork.Setup(u => u.CommitAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Error.Failure("Db.Error", "connection lost"));
-
-        var result = await _sut.HandleAsync(new CancelImportScriptRunCommand(run.Id));
-
-        Assert.That(result.IsError, Is.True);
-    }
 }

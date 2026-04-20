@@ -20,7 +20,7 @@ public class ImportJobRoundTripTests
     public void MapThenRehydrate_Pending_RoundTrips()
     {
         var original = ImportJob.Create(
-            "leagues.csv", EntityType.League, ImportSource.Retrosheet,
+            "leagues.csv", EntityType.Team, ImportSource.Retrosheet,
             totalRows: 5, ConflictMode.SkipExisting, FailureMode.ContinueOnError,
             allOrNothing: false, Clock);
 
@@ -95,7 +95,7 @@ public class ImportJobRoundTripTests
     public void Map_PreservesAllOrNothingFlag()
     {
         var job = ImportJob.Create(
-            "leagues.csv", EntityType.League, ImportSource.Retrosheet,
+            "leagues.csv", EntityType.Team, ImportSource.Retrosheet,
             totalRows: 3, ConflictMode.SkipExisting, FailureMode.ContinueOnError,
             allOrNothing: true, Clock);
 

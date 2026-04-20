@@ -24,7 +24,7 @@ public class ImportRowRoundTripTests
     {
         var jobId = ImportJobId.New();
         var original = ImportRow.Stage(
-            jobId, EntityType.League, ImportSource.Retrosheet, "NL", Payload, Clock);
+            jobId, EntityType.Team, ImportSource.Retrosheet, "NL", Payload, Clock);
 
         var model = new ImportRowPersistenceModel { Id = original.Id.Value };
         _mapper.Map(original, model);
@@ -53,7 +53,7 @@ public class ImportRowRoundTripTests
     {
         var jobId = ImportJobId.New();
         var original = ImportRow.Stage(
-            jobId, EntityType.Conference, ImportSource.Retrosheet, "NL-AM", Payload, Clock);
+            jobId, EntityType.Team, ImportSource.Retrosheet, "NL-AM", Payload, Clock);
         original.MarkProcessing();
         var processedAt = new DateTimeOffset(2025, 4, 1, 10, 5, 0, TimeSpan.Zero);
         original.MarkFailed("gRPC NOT_FOUND", processedAt, Clock);
@@ -77,12 +77,12 @@ public class ImportRowRoundTripTests
     public void Map_SetsPriorityFromImportPriority()
     {
         var row = ImportRow.Stage(
-            ImportJobId.New(), EntityType.Division, ImportSource.Retrosheet, "AL-WEST", Payload, Clock);
+            ImportJobId.New(), EntityType.Team, ImportSource.Retrosheet, "AL-WEST", Payload, Clock);
 
         var model = new ImportRowPersistenceModel { Id = row.Id.Value };
         _mapper.Map(row, model);
 
-        Assert.That(model.Priority, Is.EqualTo(ImportPriority.For(EntityType.Division)));
+        Assert.That(model.Priority, Is.EqualTo(ImportPriority.For(EntityType.Team)));
     }
 
     [Test]

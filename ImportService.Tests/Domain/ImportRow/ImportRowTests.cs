@@ -26,12 +26,12 @@ public class ImportRowTests
         const string payload = """{"ExternalId":"NL","Name":"National League","Abbreviation":"NL"}""";
 
         var row = DomainImportRow.Stage(
-            jobId, EntityType.League, ImportSource.Retrosheet, "NL", payload, Clock);
+            jobId, EntityType.Team, ImportSource.Retrosheet, "NL", payload, Clock);
 
         Assert.Multiple(() =>
         {
             Assert.That(row.ImportJobId, Is.EqualTo(jobId));
-            Assert.That(row.EntityType, Is.EqualTo(EntityType.League));
+            Assert.That(row.EntityType, Is.EqualTo(EntityType.Team));
             Assert.That(row.Source, Is.EqualTo(ImportSource.Retrosheet));
             Assert.That(row.ExternalId, Is.EqualTo("NL"));
             Assert.That(row.RawPayload, Is.EqualTo(payload));
@@ -52,14 +52,14 @@ public class ImportRowTests
     public void Stage_WhenExternalIdEmpty_ThrowsDomainException()
     {
         Assert.Throws<DomainException>(() =>
-            DomainImportRow.Stage(ImportJobId.New(), EntityType.League, ImportSource.Retrosheet, "", "{}", Clock));
+            DomainImportRow.Stage(ImportJobId.New(), EntityType.Team, ImportSource.Retrosheet, "", "{}", Clock));
     }
 
     [Test]
     public void Stage_WhenRawPayloadEmpty_ThrowsDomainException()
     {
         Assert.Throws<DomainException>(() =>
-            DomainImportRow.Stage(ImportJobId.New(), EntityType.League, ImportSource.Retrosheet, "NL", "", Clock));
+            DomainImportRow.Stage(ImportJobId.New(), EntityType.Team, ImportSource.Retrosheet, "NL", "", Clock));
     }
 
     // --- MarkResolving ---

@@ -87,7 +87,7 @@ public static class DependencyInjection
         // ── ETL Pipeline ───────────────────────────────────────────────────────
         // Each pipeline is registered as both its concrete type and IPipelineDispatchEntry
         // so ImportPipelineDispatcher can resolve all entries via IEnumerable<IPipelineDispatchEntry>.
-        services.AddSingleton<IImportPipelineDispatcher>(sp =>
+        services.AddScoped<IImportPipelineDispatcher>(sp =>
             new ImportPipelineDispatcher(sp.GetServices<IPipelineDispatchEntry>()));
 
         services.AddScoped<TeamImportPipeline>();

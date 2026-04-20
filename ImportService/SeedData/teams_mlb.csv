@@ -1,0 +1,31 @@
+external_id,city,nickname,abbreviation,effective_from_year,effective_from_month,effective_from_day,mlb_stats_api_id,retrosheet_id
+108,Los Angeles,Angels,LAA,1961,1,1,108,ANA
+109,Arizona,Diamondbacks,ARI,1998,1,1,109,ARI
+110,Baltimore,Orioles,BAL,1901,1,1,110,BAL
+111,Boston,Red Sox,BOS,1901,1,1,111,BOS
+112,Chicago,Cubs,CHC,1876,1,1,112,CHN
+113,Cincinnati,Reds,CIN,1882,1,1,113,CIN
+114,Cleveland,Guardians,CLE,1901,1,1,114,CLE
+115,Colorado,Rockies,COL,1993,1,1,115,COL
+116,Detroit,Tigers,DET,1901,1,1,116,DET
+117,Houston,Astros,HOU,1962,1,1,117,HOU
+118,Kansas City,Royals,KC,1969,1,1,118,KCA
+119,Los Angeles,Dodgers,LAD,1883,1,1,119,LAN
+120,Washington,Nationals,WSH,1969,1,1,120,WAS
+121,New York,Mets,NYM,1962,1,1,121,NYN
+133,,Athletics,ATH,1901,1,1,133,OAK
+134,Pittsburgh,Pirates,PIT,1882,1,1,134,PIT
+135,San Diego,Padres,SD,1969,1,1,135,SDN
+136,Seattle,Mariners,SEA,1977,1,1,136,SEA
+137,San Francisco,Giants,SF,1883,1,1,137,SFN
+138,St. Louis,Cardinals,STL,1882,1,1,138,SLN
+139,Tampa Bay,Rays,TB,1998,1,1,139,TBA
+140,Texas,Rangers,TEX,1961,1,1,140,TEX
+141,Toronto,Blue Jays,TOR,1977,1,1,141,TOR
+142,Minnesota,Twins,MIN,1901,1,1,142,MIN
+143,Philadelphia,Phillies,PHI,1883,1,1,143,PHI
+144,Atlanta,Braves,ATL,1871,1,1,144,ATL
+145,Chicago,White Sox,CWS,1900,1,1,145,CHA
+146,Miami,Marlins,MIA,1993,1,1,146,MIA
+147,New York,Yankees,NYY,1901,1,1,147,NYA
+158,Milwaukee,Brewers,MIL,1969,1,1,158,MIL

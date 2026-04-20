@@ -13,7 +13,7 @@ internal static class ImportRowBuilder
     internal static ImportRow Pending(
         ImportJobId? jobId = null,
         string externalId = "NL",
-        EntityType entityType = EntityType.League,
+        EntityType entityType = EntityType.Team,
         ImportSource source = ImportSource.Retrosheet) =>
         ImportRow.Stage(
             jobId ?? ImportJobId.New(),

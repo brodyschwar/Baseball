@@ -19,14 +19,14 @@ public class ImportJobTests
     public void Create_WhenValid_SetsFieldsAndRaisesEvent()
     {
         var job = global::ImportService.Domain.ImportJob.ImportJob.Create(
-            "leagues.csv", EntityType.League, ImportSource.Retrosheet,
+            "leagues.csv", EntityType.Team, ImportSource.Retrosheet,
             totalRows: 5, ConflictMode.SkipExisting, FailureMode.ContinueOnError,
             allOrNothing: false, Clock);
 
         Assert.Multiple(() =>
         {
             Assert.That(job.FileName, Is.EqualTo("leagues.csv"));
-            Assert.That(job.EntityType, Is.EqualTo(EntityType.League));
+            Assert.That(job.EntityType, Is.EqualTo(EntityType.Team));
             Assert.That(job.Source, Is.EqualTo(ImportSource.Retrosheet));
             Assert.That(job.ConflictMode, Is.EqualTo(ConflictMode.SkipExisting));
             Assert.That(job.FailureMode, Is.EqualTo(FailureMode.ContinueOnError));
@@ -52,7 +52,7 @@ public class ImportJobTests
     {
         Assert.Throws<DomainException>(() =>
             global::ImportService.Domain.ImportJob.ImportJob.Create(
-                "", EntityType.League, ImportSource.Retrosheet, 1,
+                "", EntityType.Team, ImportSource.Retrosheet, 1,
                 ConflictMode.SkipExisting, FailureMode.ContinueOnError, false, Clock));
     }
 
@@ -61,7 +61,7 @@ public class ImportJobTests
     {
         Assert.Throws<DomainException>(() =>
             global::ImportService.Domain.ImportJob.ImportJob.Create(
-                "leagues.csv", EntityType.League, ImportSource.Retrosheet, 0,
+                "leagues.csv", EntityType.Team, ImportSource.Retrosheet, 0,
                 ConflictMode.SkipExisting, FailureMode.ContinueOnError, false, Clock));
     }
 
@@ -70,7 +70,7 @@ public class ImportJobTests
     {
         Assert.Throws<DomainException>(() =>
             global::ImportService.Domain.ImportJob.ImportJob.Create(
-                "leagues.csv", EntityType.League, ImportSource.Retrosheet, -1,
+                "leagues.csv", EntityType.Team, ImportSource.Retrosheet, -1,
                 ConflictMode.SkipExisting, FailureMode.ContinueOnError, false, Clock));
     }
 
