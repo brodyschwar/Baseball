@@ -141,6 +141,8 @@ public sealed class RegisterPlayersStep(
                 {
                     "L" => ThrowingHandedness.Left,
                     "R" => ThrowingHandedness.Right,
+                    "S" => ThrowingHandedness.Switch,
+                    "B" => ThrowingHandedness.Switch,
                     _   => ThrowingHandedness.Unspecified,
                 },
                 HeightInches = ParseHeight(player.Height),

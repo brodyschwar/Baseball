@@ -76,15 +76,17 @@ public static class ProtoConverters
 
     public static DomainEnums.ThrowingHandedness ToDomain(this ThrowingHandedness proto) => proto switch
     {
-        ThrowingHandedness.Left  => DomainEnums.ThrowingHandedness.Left,
-        ThrowingHandedness.Right => DomainEnums.ThrowingHandedness.Right,
+        ThrowingHandedness.Left   => DomainEnums.ThrowingHandedness.Left,
+        ThrowingHandedness.Right  => DomainEnums.ThrowingHandedness.Right,
+        ThrowingHandedness.Switch => DomainEnums.ThrowingHandedness.Switch,
         _ => throw new ArgumentOutOfRangeException(nameof(proto), proto, "Unspecified throwing handedness.")
     };
 
     public static ThrowingHandedness ToProto(this DomainEnums.ThrowingHandedness domain) => domain switch
     {
-        DomainEnums.ThrowingHandedness.Left  => ThrowingHandedness.Left,
-        DomainEnums.ThrowingHandedness.Right => ThrowingHandedness.Right,
+        DomainEnums.ThrowingHandedness.Left   => ThrowingHandedness.Left,
+        DomainEnums.ThrowingHandedness.Right  => ThrowingHandedness.Right,
+        DomainEnums.ThrowingHandedness.Switch => ThrowingHandedness.Switch,
         _ => ThrowingHandedness.Unspecified
     };
 

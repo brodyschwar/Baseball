@@ -39,6 +39,30 @@ public class PlayerOutboxEventMapperTests
     }
 
     [Test]
+    public void ToContract_PlayerRegistered_WhenThrowingHandednessIsSwitch_ShouldPreserveValue()
+    {
+        // Arrange
+        var domainEvent = new PlayerRegistered(
+            PlayerId.New(),
+            new FullName("Pat", "Venditte"),
+            new DateOnly(1985, 6, 30),
+            new BirthCity("Omaha", "NE", "USA"),
+            null,
+            BattingHandedness.Switch,
+            ThrowingHandedness.Switch,
+            null,
+            [],
+            DateTimeOffset.UtcNow);
+
+        // Act
+        var result = _mapper.ToContract(domainEvent);
+
+        // Assert
+        var contract = (Contract.PlayerRegistered)result;
+        Assert.That((int)contract.ThrowingHandedness, Is.EqualTo((int)ThrowingHandedness.Switch));
+    }
+
+    [Test]
     public void ToContract_PlayerCoreAttributesUpdated_ShouldMapCorrectly()
     {
         // Arrange

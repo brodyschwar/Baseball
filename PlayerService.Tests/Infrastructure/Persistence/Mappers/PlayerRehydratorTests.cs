@@ -16,6 +16,52 @@ public class PlayerRehydratorTests
     }
 
     [Test]
+    public void Rehydrate_WhenThrowingHandednessIsSwitch_ShouldRehydrateCorrectly()
+    {
+        // Arrange
+        var playerId = Guid.NewGuid();
+        var model = new PlayerPersistenceModel
+        {
+            Id = playerId,
+            FirstName = "Pat",
+            LastName = "Venditte",
+            DateOfBirth = new DateOnly(1985, 6, 30),
+            BirthCity = "Omaha",
+            BirthCountry = "USA",
+            BattingHandedness = (int)BattingHandedness.Switch,
+            ThrowingHandedness = (int)ThrowingHandedness.Switch,
+            Aliases =
+            [
+                new PlayerAliasPersistenceModel
+                {
+                    Id = Guid.NewGuid(),
+                    PlayerId = playerId,
+                    Value = "Pat Venditte",
+                    NormalizedValue = "pat venditte",
+                    IsPrimary = true
+                }
+            ],
+            StatusPeriods =
+            [
+                new PlayerStatusPeriodPersistenceModel
+                {
+                    Id = Guid.NewGuid(),
+                    PlayerId = playerId,
+                    Status = (int)PlayerStatus.Active,
+                    EffectiveFrom = new DateOnly(2015, 4, 7)
+                }
+            ]
+        };
+
+        // Act
+        var result = _sut.Rehydrate(model);
+
+        // Assert
+        Assert.That(result.IsError, Is.False);
+        Assert.That(result.Value.ThrowingHandedness, Is.EqualTo(ThrowingHandedness.Switch));
+    }
+
+    [Test]
     public void Rehydrate_ShouldCorrectlyReconstructAggregate()
     {
         // Arrange

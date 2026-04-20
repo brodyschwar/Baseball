@@ -98,6 +98,7 @@ public class ProtoConvertersTests
     [Test]
     [TestCase(Baseball.Contracts.Player.V1.ThrowingHandedness.Left, DomainEnums.ThrowingHandedness.Left)]
     [TestCase(Baseball.Contracts.Player.V1.ThrowingHandedness.Right, DomainEnums.ThrowingHandedness.Right)]
+    [TestCase(Baseball.Contracts.Player.V1.ThrowingHandedness.Switch, DomainEnums.ThrowingHandedness.Switch)]
     public void ThrowingHandedness_ShouldMapCorrectly(Baseball.Contracts.Player.V1.ThrowingHandedness proto, DomainEnums.ThrowingHandedness expected)
     {
         Assert.That(proto.ToDomain(), Is.EqualTo(expected));

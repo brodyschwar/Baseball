@@ -20,6 +20,10 @@ using ImportService.Infrastructure.Pipeline;
 using ImportService.Infrastructure.Repositories;
 using Baseball.Contracts.Player.V1;
 using Baseball.Contracts.Stadium.V1;
+using Baseball.Contracts.Team.V1;
+using ImportService.Application.RowDtos;
+using ImportService.Infrastructure.Parsing.MlbStatsApi.Teams;
+using ImportService.Infrastructure.Pipeline.Team;
 using ImportService.Infrastructure.ExternalApis.MlbStatsApi;
 using ImportService.Infrastructure.Scripts;
 using ImportService.Infrastructure.Scripts.Definitions.MlbStatsApiPlayers;
@@ -74,6 +78,7 @@ public static class DependencyInjection
 
         // ── Parsing ────────────────────────────────────────────────────────────
         services.AddSingleton<ICsvParserFactory, CsvParserFactory>();
+        services.AddSingleton<ICsvParser<object>>(new TeamCsvParser());
 
         // ── Importing ──────────────────────────────────────────────────────────
         services.AddScoped<IImportRowProcessor, ImportRowProcessor>();
@@ -84,6 +89,10 @@ public static class DependencyInjection
         // so ImportPipelineDispatcher can resolve all entries via IEnumerable<IPipelineDispatchEntry>.
         services.AddSingleton<IImportPipelineDispatcher>(sp =>
             new ImportPipelineDispatcher(sp.GetServices<IPipelineDispatchEntry>()));
+
+        services.AddScoped<TeamImportPipeline>();
+        services.AddScoped<IPipelineDispatchEntry>(sp =>
+            new PipelineDispatchEntry<TeamRowDto>(sp.GetRequiredService<TeamImportPipeline>()));
 
         // ── gRPC clients ───────────────────────────────────────────────────────
         var playerGrpcAddress = configuration["ServiceEndpoints:PlayerService"]
@@ -101,6 +110,14 @@ public static class DependencyInjection
             o.Address = new Uri(stadiumGrpcAddress));
         services.AddGrpcClient<StadiumQueryService.StadiumQueryServiceClient>(o =>
             o.Address = new Uri(stadiumGrpcAddress));
+
+        var teamGrpcAddress = configuration["ServiceEndpoints:TeamService"]
+            ?? "http://localhost:5300";
+
+        services.AddGrpcClient<TeamCommandService.TeamCommandServiceClient>(o =>
+            o.Address = new Uri(teamGrpcAddress));
+        services.AddGrpcClient<TeamQueryService.TeamQueryServiceClient>(o =>
+            o.Address = new Uri(teamGrpcAddress));
 
         // ── External API HTTP clients ──────────────────────────────────────────
         var mlbStatsApiBaseUrl = configuration["ExternalApis:MlbStatsApi:BaseUrl"]
