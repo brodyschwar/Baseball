@@ -67,6 +67,8 @@ public static class DependencyInjection
         services.AddScoped<IRepository<ImportScriptRun, ImportScriptRunId>>(sp => sp.GetRequiredService<ImportScriptRunRepository>());
         services.AddScoped<IPersistenceSynchronizer>(sp => sp.GetRequiredService<ImportScriptRunRepository>());
 
+        services.AddScoped<IImportScriptRunItemRepository, ImportScriptRunItemRepository>();
+
         // ── Unit of Work ───────────────────────────────────────────────────────
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
@@ -117,6 +119,9 @@ public static class DependencyInjection
         services.AddSingleton<IImportScriptRegistry, ImportScriptRegistry>();
         services.AddSingleton<IParameterValidator, ParameterValidator>();
         services.AddSingleton<ImportScriptRunChannelRegistry>();
+        services.AddSingleton<ImportScriptCancellationRegistry>();
+        services.AddSingleton<IImportScriptCancellationRegistry>(sp =>
+            sp.GetRequiredService<ImportScriptCancellationRegistry>());
 
         // ── Background Services ────────────────────────────────────────────────
         services.Configure<ImportPollingOptions>(configuration.GetSection("ImportPolling"));

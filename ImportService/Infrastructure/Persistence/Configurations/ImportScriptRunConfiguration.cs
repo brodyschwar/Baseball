@@ -25,9 +25,11 @@ public class ImportScriptRunConfiguration : IEntityTypeConfiguration<ImportScrip
         builder.Property(r => r.CurrentStepIndex).HasColumnName("current_step_index").IsRequired();
         builder.Property(r => r.StepResultsJson).HasColumnName("step_results_json").HasColumnType("jsonb").IsRequired();
         builder.Property(r => r.ErrorMessage).HasColumnName("error_message");
+        builder.Property(r => r.Summary).HasColumnName("summary");
         builder.Property(r => r.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(r => r.StartedAt).HasColumnName("started_at");
         builder.Property(r => r.CompletedAt).HasColumnName("completed_at");
+        builder.Property(r => r.ItemsClearedAt).HasColumnName("items_cleared_at");
 
         // Script runner polling: oldest pending run
         builder.HasIndex(r => new { r.Status, r.CreatedAt })

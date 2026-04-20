@@ -54,6 +54,7 @@ public sealed class RegisterStadiumsStep : IScriptStep<SeamheadsStadiumParams>
             if (openedOn is null)
             {
                 await context.Progress.RecordItemAsync(false,
+                    park.ParkId,
                     $"PARKID={park.ParkId}: cannot parse START date '{park.Start}'.", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
                 continue;
@@ -62,6 +63,7 @@ public sealed class RegisterStadiumsStep : IScriptStep<SeamheadsStadiumParams>
             if (!int.TryParse(park.Altitude, out var elevation))
             {
                 await context.Progress.RecordItemAsync(false,
+                    park.ParkId,
                     $"PARKID={park.ParkId}: cannot parse Altitude '{park.Altitude}'.", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
                 continue;
@@ -91,17 +93,18 @@ public sealed class RegisterStadiumsStep : IScriptStep<SeamheadsStadiumParams>
                     switch (context.Configuration.ConflictMode)
                     {
                         case ConflictMode.SkipExisting:
-                            await context.Progress.RecordItemAsync(true, null, ct);
+                            await context.Progress.RecordItemAsync(true, park.ParkId, null, ct);
                             continue;
 
                         case ConflictMode.UpdateExisting:
                             await context.Progress.PostMessageAsync(
                                 $"PARKID={park.ParkId}: UpdateExisting not supported; skipping.", ct);
-                            await context.Progress.RecordItemAsync(true, null, ct);
+                            await context.Progress.RecordItemAsync(true, park.ParkId, null, ct);
                             continue;
 
                         case ConflictMode.FailOnConflict:
                             await context.Progress.RecordItemAsync(false,
+                                park.ParkId,
                                 $"PARKID={park.ParkId}: conflict — stadium already registered.", ct);
                             if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
                             continue;
@@ -145,6 +148,7 @@ public sealed class RegisterStadiumsStep : IScriptStep<SeamheadsStadiumParams>
                 context.Configuration.ConflictMode == ConflictMode.Blind)
             {
                 await context.Progress.RecordItemAsync(false,
+                    park.ParkId,
                     $"PARKID={park.ParkId}: ALREADY_EXISTS in Blind mode — use SkipExisting on re-runs.", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
                 continue;
@@ -152,6 +156,7 @@ public sealed class RegisterStadiumsStep : IScriptStep<SeamheadsStadiumParams>
             catch (RpcException ex)
             {
                 await context.Progress.RecordItemAsync(false,
+                    park.ParkId,
                     $"PARKID={park.ParkId}: RegisterStadium failed — {ex.Status.Detail}", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
                 continue;
@@ -172,13 +177,14 @@ public sealed class RegisterStadiumsStep : IScriptStep<SeamheadsStadiumParams>
                 catch (RpcException ex)
                 {
                     await context.Progress.RecordItemAsync(false,
+                        park.ParkId,
                         $"PARKID={park.ParkId}: CloseStadium failed — {ex.Status.Detail}", ct);
                     if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
                     continue;
                 }
             }
 
-            await context.Progress.RecordItemAsync(true, null, ct);
+            await context.Progress.RecordItemAsync(true, park.ParkId, null, ct);
         }
 
         // Warn about config rows with no matching park.

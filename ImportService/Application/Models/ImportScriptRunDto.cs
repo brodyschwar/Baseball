@@ -26,6 +26,8 @@ public record ImportScriptRunDto(
     int CurrentStepIndex,
     IReadOnlyList<StepRunResultDto> StepResults,
     string? ErrorMessage,
+    string? Summary,
     DateTimeOffset CreatedAt,
     DateTimeOffset? StartedAt,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    DateTimeOffset? ItemsClearedAt);

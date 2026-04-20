@@ -1,8 +1,10 @@
 using ImportService.Application.Abstractions.Scripts;
 using ImportService.Application.Commands.CancelImportScriptRun;
+using ImportService.Application.Commands.ClearScriptRunItems;
 using ImportService.Application.Commands.InvokeImportScript;
 using ImportService.Application.Dispatchers;
 using ImportService.Application.Queries.GetImportScriptRun;
+using ImportService.Application.Queries.GetImportScriptRunItems;
 using ImportService.Application.Queries.ListImportScriptRuns;
 using ImportService.Domain.Enums;
 using ImportService.Domain.ValueObjects;
@@ -27,6 +29,12 @@ public static class ImportScriptRunEndpoints
 
         // POST /import/scripts/runs/{runId}/cancel — Request cancellation
         runsGroup.MapPost("/{runId:guid}/cancel", CancelRunAsync);
+
+        // GET /import/scripts/runs/{runId}/items — Per-item history
+        runsGroup.MapGet("/{runId:guid}/items", GetRunItemsAsync);
+
+        // DELETE /import/scripts/runs/{runId}/items — Prune item rows
+        runsGroup.MapDelete("/{runId:guid}/items", ClearRunItemsAsync);
 
         // POST /import/scripts/{scriptId}/runs — Invoke script
         // Registered on the root group to avoid ambiguity with /import/scripts/runs
@@ -70,6 +78,35 @@ public static class ImportScriptRunEndpoints
         CancellationToken ct)
     {
         var command = new CancelImportScriptRunCommand(ImportScriptRunId.From(runId));
+        var result = await dispatcher.DispatchAsync(command, ct);
+        return result.ToHttpResult(Results.NoContent());
+    }
+
+    private static async Task<IResult> GetRunItemsAsync(
+        Guid runId,
+        IQueryDispatcher dispatcher,
+        bool? succeeded,
+        int? stepIndex,
+        int page,
+        int pageSize,
+        CancellationToken ct)
+    {
+        page     = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 200);
+
+        var query = new GetImportScriptRunItemsQuery(
+            ImportScriptRunId.From(runId), succeeded, stepIndex, page, pageSize);
+        var result = await dispatcher.DispatchAsync(query, ct);
+        return result.ToHttpResult(Results.Ok);
+    }
+
+    private static async Task<IResult> ClearRunItemsAsync(
+        Guid runId,
+        ICommandDispatcher dispatcher,
+        bool? succeeded,
+        CancellationToken ct)
+    {
+        var command = new ClearScriptRunItemsCommand(ImportScriptRunId.From(runId), succeeded);
         var result = await dispatcher.DispatchAsync(command, ct);
         return result.ToHttpResult(Results.NoContent());
     }

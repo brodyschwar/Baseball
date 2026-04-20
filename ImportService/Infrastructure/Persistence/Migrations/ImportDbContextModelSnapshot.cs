@@ -170,6 +170,47 @@ namespace ImportService.Infrastructure.Persistence.Migrations
                     b.ToTable("import_rows", (string)null);
                 });
 
+            modelBuilder.Entity("ImportService.Infrastructure.Persistence.PersistenceModels.ImportScriptRunItemPersistenceModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("text")
+                        .HasColumnName("external_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("StepIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("step_index");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("succeeded");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunId", "StepIndex")
+                        .HasDatabaseName("ix_import_script_run_items_run_id_step_index");
+
+                    b.HasIndex("RunId", "Succeeded", "OccurredAt")
+                        .HasDatabaseName("ix_import_script_run_items_run_id_succeeded_occurred_at");
+
+                    b.ToTable("import_script_run_items", (string)null);
+                });
+
             modelBuilder.Entity("ImportService.Infrastructure.Persistence.PersistenceModels.ImportScriptRunPersistenceModel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -201,6 +242,10 @@ namespace ImportService.Infrastructure.Persistence.Migrations
                     b.Property<int>("FailedItems")
                         .HasColumnType("integer")
                         .HasColumnName("failed_items");
+
+                    b.Property<DateTimeOffset?>("ItemsClearedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("items_cleared_at");
 
                     b.Property<string>("FailureMode")
                         .IsRequired()
@@ -239,6 +284,10 @@ namespace ImportService.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("status");
 
+                    b.Property<string>("Summary")
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
                     b.Property<string>("StepResultsJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -270,6 +319,15 @@ namespace ImportService.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ImportJobId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ImportService.Infrastructure.Persistence.PersistenceModels.ImportScriptRunItemPersistenceModel", b =>
+                {
+                    b.HasOne("ImportService.Infrastructure.Persistence.PersistenceModels.ImportScriptRunPersistenceModel", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

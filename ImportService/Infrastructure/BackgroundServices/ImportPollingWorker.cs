@@ -190,11 +190,15 @@ public sealed class ImportPollingWorker(
             {
                 case SkipAction:
                     await rowProcessor.CompleteAsync(row.Id, now, ct);
+                    logger.LogDebug("Row {ExternalId} in job {JobId} skipped (conflict check)",
+                        row.ExternalId, row.ImportJobId.Value);
                     succeeded = true;
                     break;
 
                 case FailAction fail:
                     await rowProcessor.FailAsync(row.Id, fail.Reason, now, ct);
+                    logger.LogWarning("Row {ExternalId} in job {JobId} failed during resolve: {ErrorMessage}",
+                        row.ExternalId, row.ImportJobId.Value, fail.Reason);
                     succeeded = false;
                     break;
 
@@ -202,9 +206,17 @@ public sealed class ImportPollingWorker(
                     var result = await pipelineDispatcher.LoadAsync(action, ct);
                     succeeded = result.IsSuccess;
                     if (succeeded)
+                    {
                         await rowProcessor.CompleteAsync(row.Id, now, ct);
+                        logger.LogDebug("Row {ExternalId} in job {JobId} loaded successfully",
+                            row.ExternalId, row.ImportJobId.Value);
+                    }
                     else
+                    {
                         await rowProcessor.FailAsync(row.Id, result.ErrorMessage!, now, ct);
+                        logger.LogWarning("Row {ExternalId} in job {JobId} failed during load: {ErrorMessage}",
+                            row.ExternalId, row.ImportJobId.Value, result.ErrorMessage);
+                    }
                     break;
             }
         }
@@ -222,6 +234,8 @@ public sealed class ImportPollingWorker(
         var jobResult = await jobRepository.GetByIdAsync(row.ImportJobId, ct);
         if (!jobResult.IsError && jobResult.Value.FailureMode == FailureMode.StopOnFirstFailure)
         {
+            logger.LogWarning("Job {JobId} halted by StopOnFirstFailure after row {ExternalId} failed",
+                row.ImportJobId.Value, row.ExternalId);
             await jobProcessor.MarkFailedAsync(row.ImportJobId, ct);
             return true;
         }

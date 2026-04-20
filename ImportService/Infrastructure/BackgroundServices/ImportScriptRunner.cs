@@ -2,10 +2,12 @@ using ImportService.Application.Abstractions.Repositories;
 using ImportService.Application.Abstractions.Scripts;
 using ImportService.Domain.Enums;
 using ImportService.Domain.ImportScriptRun;
+using ImportService.Infrastructure.Abstractions;
 using ImportService.Infrastructure.Scripts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using ImportService.Domain.ValueObjects;
 
 namespace ImportService.Infrastructure.BackgroundServices;
 
@@ -19,6 +21,7 @@ namespace ImportService.Infrastructure.BackgroundServices;
 public sealed class ImportScriptRunner(
     IServiceScopeFactory scopeFactory,
     ImportScriptRunChannelRegistry channelRegistry,
+    ImportScriptCancellationRegistry cancellationRegistry,
     IOptions<ImportScriptRunnerOptions> options,
     ILogger<ImportScriptRunner> logger) : BackgroundService
 {
@@ -58,14 +61,18 @@ public sealed class ImportScriptRunner(
         await using var scope = scopeFactory.CreateAsyncScope();
         var sp = scope.ServiceProvider;
 
-        var repository = sp.GetRequiredService<IImportScriptRunRepository>();
-        var unitOfWork = sp.GetRequiredService<IUnitOfWork>();
-        var registry   = sp.GetRequiredService<IImportScriptRegistry>();
-        var validator  = sp.GetRequiredService<IParameterValidator>();
-        var time       = sp.GetRequiredService<TimeProvider>();
+        var repository   = sp.GetRequiredService<IImportScriptRunRepository>();
+        var unitOfWork   = sp.GetRequiredService<IUnitOfWork>();
+        var registry     = sp.GetRequiredService<IImportScriptRegistry>();
+        var validator    = sp.GetRequiredService<IParameterValidator>();
+        var time         = sp.GetRequiredService<TimeProvider>();
+        var writeContext = sp.GetRequiredService<IImportWriteDbContext>();
 
         var run = await repository.GetNextPendingAsync(ct);
         if (run is null) return;
+
+        logger.LogInformation("Script run {RunId} picked up for script {ScriptId}",
+            run.Id.Value, run.ScriptId);
 
         // Guard: only one run per script at a time.
         if (await repository.HasRunningRunAsync(run.ScriptId, ct))
@@ -93,16 +100,27 @@ public sealed class ImportScriptRunner(
         }
 
         var runReporterLogger = sp.GetRequiredService<ILogger<RunProgressReporter>>();
+
+        // Register the per-run CTS before MarkStarted so that TryCancel is always
+        // available from the moment the run becomes Running in the DB.
+        var runCts = cancellationRegistry.Register(run.Id);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(runCts.Token, ct);
+        var runCt = linkedCts.Token;
+
         var channel = channelRegistry.Register(run.Id);
         try
         {
             var configuration = new ScriptRunConfiguration(run.ConflictMode, run.FailureMode);
-            var reporter = new RunProgressReporter(run, channel.Writer, time, unitOfWork, options.Value, runReporterLogger);
+            var reporter = new RunProgressReporter(
+                run, channel.Writer, time, unitOfWork, writeContext, options.Value, runReporterLogger);
             var bag = new ScriptDataBag();
             var context = script.CreateContext(run.Id, parameters, configuration, bag, reporter);
 
             run.MarkStarted(time);
             await unitOfWork.CommitAsync(ct);
+
+            logger.LogInformation("Script run {RunId} started for script {ScriptId}",
+                run.Id.Value, run.ScriptId);
 
             IReadOnlyList<IScriptStep> steps;
             try
@@ -127,20 +145,45 @@ public sealed class ImportScriptRunner(
                 await channel.Writer.WriteAsync(new StepStartedEvent(run.Id, now, i, step.Name), ct);
                 await unitOfWork.CommitAsync(ct);
 
+                logger.LogDebug("Step '{StepName}' (index {StepIndex}) started in run {RunId}",
+                    step.Name, i, run.Id.Value);
+
                 try
                 {
-                    await step.ExecuteAsync(context, ct);
+                    // Pass runCt so Task.Delay calls inside steps respond to per-run cancellation.
+                    await step.ExecuteAsync(context, runCt);
                 }
-                catch (Exception ex)
+                catch (OperationCanceledException) when (runCts.IsCancellationRequested && !ct.IsCancellationRequested)
                 {
-                    logger.LogError(ex, "Step '{StepName}' of script {ScriptId} threw an unhandled exception",
-                        step.Name, run.ScriptId);
+                    // Per-run cancellation (not host shutdown). Transition to Cancelled and stop.
+                    logger.LogInformation(
+                        "Script run {RunId} cancelled during step '{StepName}'",
+                        run.Id.Value, step.Name);
+
+                    var cancelledAt = time.GetUtcNow();
+                    run.CompleteStep(i, cancelledAt, StepStatus.Failed, "Cancelled");
+                    run.MarkCancelled(time);
+                    await unitOfWork.CommitAsync(ct);
+
+                    await channel.Writer.WriteAsync(
+                        new RunFailedEvent(run.Id, cancelledAt, "Run was cancelled."), ct);
+
+                    failed = true;
+                    break;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex,
+                        "Step '{StepName}' of script {ScriptId} in run {RunId} threw an unhandled exception",
+                        step.Name, run.ScriptId, run.Id.Value);
 
                     var completedAt = time.GetUtcNow();
                     run.CompleteStep(i, completedAt, StepStatus.Failed, ex.Message);
                     await unitOfWork.CommitAsync(ct);
-                    await FailRunAsync(run, $"Step '{step.Name}' threw: {ex.Message}",
-                        channel, repository, unitOfWork, time, ct);
+
+                    var failReason = $"Step '{step.Name}' threw: {ex.Message}";
+                    run.SetSummary(failReason);
+                    await FailRunAsync(run, failReason, channel, repository, unitOfWork, time, ct);
                     failed = true;
                     break;
                 }
@@ -148,8 +191,13 @@ public sealed class ImportScriptRunner(
                 var stepCompleted = time.GetUtcNow();
                 run.CompleteStep(i, stepCompleted, StepStatus.Completed);
 
-                var stepResult = run.StepResults[i];
-                var durationMs = (long)(stepCompleted - stepResult.StartedAt).TotalMilliseconds;
+                var stepResult  = run.StepResults[i];
+                var durationMs  = (long)(stepCompleted - stepResult.StartedAt).TotalMilliseconds;
+
+                logger.LogInformation(
+                    "Step '{StepName}' (index {StepIndex}) completed in run {RunId}: succeeded={Succeeded} failed={Failed} duration={DurationMs}ms",
+                    step.Name, i, run.Id.Value, stepResult.Succeeded, stepResult.Failed, durationMs);
+
                 await channel.Writer.WriteAsync(
                     new StepCompletedEvent(run.Id, stepCompleted, i, step.Name,
                         stepResult.Succeeded, stepResult.Failed, durationMs), ct);
@@ -158,8 +206,9 @@ public sealed class ImportScriptRunner(
 
                 if (configuration.FailureMode == FailureMode.StopOnFirstFailure && run.FailedItems > 0)
                 {
-                    await FailRunAsync(run, "StopOnFirstFailure triggered after step completed with failures.",
-                        channel, repository, unitOfWork, time, ct);
+                    var failReason = "StopOnFirstFailure triggered after step completed with failures.";
+                    run.SetSummary(failReason);
+                    await FailRunAsync(run, failReason, channel, repository, unitOfWork, time, ct);
                     failed = true;
                     break;
                 }
@@ -167,23 +216,31 @@ public sealed class ImportScriptRunner(
 
             if (!failed)
             {
+                var completedAt = time.GetUtcNow();
+                var startedAt   = run.StartedAt ?? completedAt;
+                var totalMs     = (long)(completedAt - startedAt).TotalMilliseconds;
+                var totalSec    = totalMs / 1000;
+                var stepWord    = steps.Count == 1 ? "step" : "steps";
+                run.SetSummary(
+                    $"{run.SucceededItems} succeeded, {run.FailedItems} failed across {steps.Count} {stepWord} in {totalSec}s");
+
                 run.MarkCompleted(time);
                 await unitOfWork.CommitAsync(ct);
 
-                var completedAt = run.CompletedAt ?? time.GetUtcNow();
-                var startedAt   = run.StartedAt   ?? completedAt;
-                var durationMs  = (long)(completedAt - startedAt).TotalMilliseconds;
+                logger.LogInformation(
+                    "Script run {RunId} for script {ScriptId} completed: succeeded={Succeeded} failed={Failed} duration={DurationMs}ms",
+                    run.Id.Value, run.ScriptId, run.SucceededItems, run.FailedItems, totalMs);
 
                 await channel.Writer.WriteAsync(
-                    new RunCompletedEvent(run.Id, completedAt, run.SucceededItems, run.FailedItems, durationMs), ct);
+                    new RunCompletedEvent(run.Id, completedAt, run.SucceededItems, run.FailedItems, totalMs), ct);
             }
         }
         finally
         {
-            // Guarantee the channel is completed and the registry entry is removed even if
-            // FailRunAsync itself throws (e.g. its WriteAsync fails on a disconnected client).
+            // Guarantee the channel and CTS are cleaned up even if the run throws mid-execution.
             channel.Writer.TryComplete();
             channelRegistry.Unregister(run.Id);
+            cancellationRegistry.Unregister(run.Id);
         }
     }
 
@@ -233,10 +290,12 @@ public sealed class ImportScriptRunner(
         TimeProvider time,
         CancellationToken ct)
     {
-        logger.LogWarning("Script run {RunId} failed before start: {Reason}", run.Id.Value, reason);
+        logger.LogWarning("Script run {RunId} for script {ScriptId} failed before start: {Reason}",
+            run.Id.Value, run.ScriptId, reason);
 
         // Transition: Pending → Running → Failed (domain requires Running for MarkFailed).
         run.MarkStarted(time);
+        run.SetSummary(reason);
         run.MarkFailed(reason, time);
         await unitOfWork.CommitAsync(ct);
     }
@@ -251,6 +310,9 @@ public sealed class ImportScriptRunner(
         TimeProvider time,
         CancellationToken ct)
     {
+        logger.LogWarning("Script run {RunId} for script {ScriptId} failed: {ErrorMessage}",
+            run.Id.Value, run.ScriptId, reason);
+
         run.MarkFailed(reason, time);
         await unitOfWork.CommitAsync(ct);
 

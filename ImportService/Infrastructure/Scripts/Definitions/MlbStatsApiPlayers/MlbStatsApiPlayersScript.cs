@@ -20,7 +20,7 @@ public sealed class MlbStatsApiPlayersScript : IImportScript<MlbStatsApiPlayersP
         "Known v1 limitation: all players are registered with Active status regardless of " +
         "the 'active' flag returned by the API.";
 
-    public IReadOnlyList<EntityType>   EntityTypes      => [];
+    public IReadOnlyList<EntityType>   EntityTypes      => [EntityType.Player];
     public IReadOnlyList<ImportSource> SupportedSources => [ImportSource.MlbStatsApi];
 
     public IReadOnlyList<ParameterDescriptor> Parameters =>

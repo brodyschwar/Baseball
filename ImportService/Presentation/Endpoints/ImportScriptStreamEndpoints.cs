@@ -145,6 +145,13 @@ public static class ImportScriptStreamEndpoints
                 e.ErrorMessage,
             }, ct),
 
+            ItemFailedEvent e => WriteFrameAsync(httpContext, "item-failed", new
+            {
+                e.StepIndex,
+                e.ExternalId,
+                e.ErrorMessage,
+            }, ct),
+
             _ => Task.CompletedTask,
         };
 

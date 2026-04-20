@@ -282,11 +282,11 @@ Creates a `Pending` run record. The script runner background service picks it up
   "parametersJson": "{\"itemCount\":\"10\",\"delayMs\":\"200\"}",
   "conflictMode": "SkipExisting",
   "failureMode": "ContinueOnError",
-  "status": "Running",
+  "status": "Completed",
   "totalItems": 10,
-  "processedItems": 4,
-  "succeededItems": 4,
-  "failedItems": 0,
+  "processedItems": 10,
+  "succeededItems": 9,
+  "failedItems": 1,
   "currentStepIndex": 1,
   "stepResults": [
     {
@@ -303,23 +303,25 @@ Creates a `Pending` run record. The script runner background service picks it up
     {
       "stepIndex": 1,
       "stepName": "ProcessItems",
-      "status": "Running",
-      "itemsProduced": 4,
-      "succeeded": 4,
-      "failed": 0,
+      "status": "Completed",
+      "itemsProduced": 10,
+      "succeeded": 9,
+      "failed": 1,
       "errorMessage": null,
       "startedAt": "2024-04-05T18:00:01Z",
-      "completedAt": null
+      "completedAt": "2024-04-05T18:00:03Z"
     }
   ],
   "errorMessage": null,
+  "summary": "9 succeeded, 1 failed across 2 steps in 3s",
   "createdAt": "2024-04-05T18:00:00Z",
   "startedAt": "2024-04-05T18:00:00Z",
-  "completedAt": null
+  "completedAt": "2024-04-05T18:00:03Z",
+  "itemsClearedAt": null
 }
 ```
 
-`totalItems` is `null` until the first step calls `SetTotal`. `currentStepIndex` is `-1` before execution starts.
+`totalItems` is `null` until the first step calls `SetTotal`. `currentStepIndex` is `-1` before execution starts. `summary` is `null` until the run reaches a terminal state. `itemsClearedAt` is `null` if per-item history is present; set to a timestamp after `DELETE /runs/{runId}/items` is called.
 
 ---
 
@@ -330,6 +332,68 @@ Requests cancellation of a running script. The runner honours the cancellation b
 **Auth required.**
 
 **Response `204`:** No content.
+
+---
+
+### `GET /import/scripts/runs/{runId}/items` — List per-item history
+
+Returns the per-item outcome rows written during script execution. Useful for diagnosing which specific items failed and why after a run completes.
+
+**Query parameters:**
+
+| Param | Type | Default | Notes |
+|---|---|---|---|
+| `succeeded` | bool | — | Filter by outcome. `false` = failures only, `true` = successes only. Omit to return all. |
+| `stepIndex` | int | — | Scope to a single step. Omit to return items across all steps. |
+| `page` | int | `1` | |
+| `pageSize` | int | `50` | Max `200`. |
+
+**Response `200`:** `PagedResult` of item objects.
+```json
+{
+  "items": [
+    {
+      "id": "a1b2c3d4-...",
+      "stepIndex": 1,
+      "externalId": "671096",
+      "succeeded": false,
+      "errorMessage": "RegisterPlayer failed — INVALID_ARGUMENT: DateOfBirth must be in the past",
+      "occurredAt": "2024-04-05T18:00:02Z"
+    }
+  ],
+  "totalCount": 1,
+  "page": 1,
+  "pageSize": 50
+}
+```
+
+`externalId` is the source-system identifier supplied by the step (e.g. MLB Stats API player ID, Retrosheet park ID). `null` for steps that don't track items by external ID.
+
+Returns `200` with an empty page even if item history has been cleared — check `itemsClearedAt` on the run to distinguish "no failures" from "items were pruned".
+
+**Response `404`:** Run not found.
+
+---
+
+### `DELETE /import/scripts/runs/{runId}/items` — Clear per-item history
+
+Bulk-deletes item rows for the run to reclaim storage once the data is no longer needed for diagnosis. Sets `itemsClearedAt` on the run.
+
+**Query parameters:**
+
+| Param | Type | Default | Notes |
+|---|---|---|---|
+| `succeeded` | bool | — | Delete only items with this outcome. Omit to delete all items for the run. |
+
+| Request | Effect |
+|---|---|
+| `DELETE /runs/{id}/items` | Deletes all item rows for this run |
+| `DELETE /runs/{id}/items?succeeded=true` | Deletes only successful items; failures remain queryable |
+| `DELETE /runs/{id}/items?succeeded=false` | Deletes only failed items |
+
+**Response `204`:** No content.
+
+**Response `404`:** Run not found.
 
 ---
 
@@ -369,6 +433,13 @@ data: {"stepName":"PrepareItems","stepIndex":0,"succeeded":0,"failed":0,"duratio
 event: message
 data: {"text":"Preparing 10 fake item(s) with 200 ms delay each."}
 ```
+
+**`item-failed`** — emitted immediately when a single item fails. Carries the source-system identifier and error reason. Fired before the corresponding `progress` event so the failure detail arrives as early as possible.
+```
+event: item-failed
+data: {"stepIndex":1,"externalId":"671096","errorMessage":"RegisterPlayer failed — INVALID_ARGUMENT: DateOfBirth must be in the past"}
+```
+`externalId` is `null` for steps that don't track items by external ID.
 
 **`completed`** — terminal event; run finished successfully.
 ```

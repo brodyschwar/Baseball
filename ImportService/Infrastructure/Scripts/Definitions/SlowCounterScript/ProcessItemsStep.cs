@@ -29,7 +29,7 @@ public sealed class ProcessItemsStep : IScriptStep<SlowCounterParameters>
             var failed = failEvery > 0 && (i + 1) % failEvery == 0;
             var errorMessage = failed ? $"Simulated failure for {ids[i]}" : null;
 
-            await context.Progress.RecordItemAsync(!failed, errorMessage, ct);
+            await context.Progress.RecordItemAsync(!failed, ids[i], errorMessage, ct);
 
             if (failed)
                 await context.Progress.PostMessageAsync($"Item {ids[i]} failed: {errorMessage}", ct);

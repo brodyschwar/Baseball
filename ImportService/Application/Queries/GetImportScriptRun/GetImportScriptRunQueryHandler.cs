@@ -44,7 +44,9 @@ public class GetImportScriptRunQueryHandler(IImportScriptRunRepository runReposi
                 s.StartedAt,
                 s.CompletedAt)).ToList(),
             run.ErrorMessage,
+            run.Summary,
             run.CreatedAt,
             run.StartedAt,
-            run.CompletedAt);
+            run.CompletedAt,
+            run.ItemsClearedAt);
 }

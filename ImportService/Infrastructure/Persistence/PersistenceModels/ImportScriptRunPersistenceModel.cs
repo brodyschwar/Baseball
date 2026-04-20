@@ -24,7 +24,9 @@ public class ImportScriptRunPersistenceModel
     public string StepResultsJson { get; set; } = "[]";
 
     public string? ErrorMessage { get; set; }
+    public string? Summary { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+    public DateTimeOffset? ItemsClearedAt { get; set; }
 }

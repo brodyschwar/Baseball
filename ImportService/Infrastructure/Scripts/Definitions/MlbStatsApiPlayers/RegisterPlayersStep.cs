@@ -53,6 +53,7 @@ public sealed class RegisterPlayersStep(
                 !DateOnly.TryParse(player.BirthDate, out var dob))
             {
                 await context.Progress.RecordItemAsync(false,
+                    player.Id.ToString(),
                     $"ID={player.Id} ({player.FirstName} {player.LastName}): " +
                     $"missing or unparseable birthDate '{player.BirthDate}'.", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
@@ -63,6 +64,7 @@ public sealed class RegisterPlayersStep(
                 string.IsNullOrWhiteSpace(player.BirthCountry))
             {
                 await context.Progress.RecordItemAsync(false,
+                    player.Id.ToString(),
                     $"ID={player.Id} ({player.FirstName} {player.LastName}): " +
                     "missing birthCity or birthCountry.", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
@@ -93,17 +95,18 @@ public sealed class RegisterPlayersStep(
                     switch (context.Configuration.ConflictMode)
                     {
                         case ConflictMode.SkipExisting:
-                            await context.Progress.RecordItemAsync(true, null, ct);
+                            await context.Progress.RecordItemAsync(true, player.Id.ToString(), null, ct);
                             continue;
 
                         case ConflictMode.UpdateExisting:
                             await context.Progress.PostMessageAsync(
                                 $"ID={player.Id}: UpdateExisting not supported for players; skipping.", ct);
-                            await context.Progress.RecordItemAsync(true, null, ct);
+                            await context.Progress.RecordItemAsync(true, player.Id.ToString(), null, ct);
                             continue;
 
                         case ConflictMode.FailOnConflict:
                             await context.Progress.RecordItemAsync(false,
+                                player.Id.ToString(),
                                 $"ID={player.Id}: conflict — player already registered.", ct);
                             if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
                             continue;
@@ -156,19 +159,21 @@ public sealed class RegisterPlayersStep(
             try
             {
                 await _commandClient.RegisterPlayerAsync(request, cancellationToken: ct);
-                await context.Progress.RecordItemAsync(true, null, ct);
+                await context.Progress.RecordItemAsync(true, player.Id.ToString(), null, ct);
             }
             catch (RpcException ex) when (
                 ex.StatusCode == StatusCode.AlreadyExists &&
                 context.Configuration.ConflictMode == ConflictMode.Blind)
             {
                 await context.Progress.RecordItemAsync(false,
+                    player.Id.ToString(),
                     $"ID={player.Id}: ALREADY_EXISTS in Blind mode — use SkipExisting on re-runs.", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;
             }
             catch (RpcException ex)
             {
                 await context.Progress.RecordItemAsync(false,
+                    player.Id.ToString(),
                     $"ID={player.Id} ({player.FirstName} {player.LastName}): " +
                     $"RegisterPlayer failed — {ex.Status.Detail}", ct);
                 if (context.Configuration.FailureMode == FailureMode.StopOnFirstFailure) return;

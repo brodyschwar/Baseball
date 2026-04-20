@@ -36,9 +36,11 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
 
     public IReadOnlyList<StepRunResult> StepResults => _stepResults.AsReadOnly();
     public string? ErrorMessage { get; private set; }
+    public string? Summary { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? StartedAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
+    public DateTimeOffset? ItemsClearedAt { get; private set; }
 
     private ImportScriptRun(
         ImportScriptRunId id,
@@ -54,9 +56,11 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
         int failedItems,
         int currentStepIndex,
         string? errorMessage,
+        string? summary,
         DateTimeOffset createdAt,
         DateTimeOffset? startedAt,
-        DateTimeOffset? completedAt) : base(id)
+        DateTimeOffset? completedAt,
+        DateTimeOffset? itemsClearedAt) : base(id)
     {
         if (string.IsNullOrWhiteSpace(scriptId))
             throw new DomainException(ImportScriptRunDomainErrors.ScriptIdRequired);
@@ -77,9 +81,11 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
         FailedItems = failedItems;
         CurrentStepIndex = currentStepIndex;
         ErrorMessage = errorMessage;
+        Summary = summary;
         CreatedAt = createdAt;
         StartedAt = startedAt;
         CompletedAt = completedAt;
+        ItemsClearedAt = itemsClearedAt;
     }
 
     /// <summary>
@@ -100,7 +106,7 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
             conflictMode, failureMode,
             ImportScriptRunStatus.Pending,
             null, 0, 0, 0, -1,
-            null, now, null, null);
+            null, null, now, null, null, null);
 
         run.Raise(new ImportScriptRunCreated(run.Id, scriptId, scriptName, conflictMode, failureMode, now));
         return run;
@@ -124,9 +130,11 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
         int currentStepIndex,
         IEnumerable<StepRunResult> stepResults,
         string? errorMessage,
+        string? summary,
         DateTimeOffset createdAt,
         DateTimeOffset? startedAt,
-        DateTimeOffset? completedAt)
+        DateTimeOffset? completedAt,
+        DateTimeOffset? itemsClearedAt = null)
     {
         var run = new ImportScriptRun(
             id,
@@ -135,9 +143,21 @@ public sealed class ImportScriptRun : AggregateRoot<ImportScriptRunId>
             status,
             totalItems, processedItems, succeededItems, failedItems,
             currentStepIndex,
-            errorMessage, createdAt, startedAt, completedAt);
+            errorMessage, summary, createdAt, startedAt, completedAt, itemsClearedAt);
         run._stepResults.AddRange(stepResults);
         return run;
+    }
+
+    /// <summary>Sets the human-readable summary string before run completion or failure.</summary>
+    public void SetSummary(string summary)
+    {
+        Summary = summary;
+    }
+
+    /// <summary>Records that item history has been cleared for this run.</summary>
+    public void MarkItemsCleared(DateTimeOffset clearedAt)
+    {
+        ItemsClearedAt = clearedAt;
     }
 
     /// <summary>

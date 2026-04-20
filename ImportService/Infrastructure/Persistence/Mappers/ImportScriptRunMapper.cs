@@ -35,9 +35,11 @@ public sealed class ImportScriptRunMapper : IMapper<ImportScriptRun, ImportScrip
                 s.Status.ToString(), s.ItemsProduced, s.Succeeded, s.Failed, s.ErrorMessage)),
             JsonOptions);
         model.ErrorMessage      = aggregate.ErrorMessage;
+        model.Summary           = aggregate.Summary;
         model.CreatedAt         = aggregate.CreatedAt;
         model.StartedAt         = aggregate.StartedAt;
         model.CompletedAt       = aggregate.CompletedAt;
+        model.ItemsClearedAt    = aggregate.ItemsClearedAt;
 
         return Result.Success;
     }

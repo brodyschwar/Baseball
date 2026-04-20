@@ -7,4 +7,5 @@ public enum EntityType
     Season,
     TeamSeason,
     ScheduledGame,
+    Player
 }

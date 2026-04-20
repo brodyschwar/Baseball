@@ -63,8 +63,10 @@ public sealed class ImportScriptRunRehydrator : IRehydrator<ImportScriptRunPersi
             currentStepIndex: model.CurrentStepIndex,
             stepResults:      stepResults,
             errorMessage:     model.ErrorMessage,
+            summary:          model.Summary,
             createdAt:        model.CreatedAt,
             startedAt:        model.StartedAt,
-            completedAt:      model.CompletedAt);
+            completedAt:      model.CompletedAt,
+            itemsClearedAt:   model.ItemsClearedAt);
     }
 }

@@ -10,6 +10,7 @@ public enum ImportScriptProgressEventType
     Message,
     Completed,
     Failed,
+    ItemFailed,
 }
 
 public abstract record ImportScriptProgressEvent(
@@ -63,3 +64,11 @@ public record RunFailedEvent(
     DateTimeOffset OccurredAt,
     string ErrorMessage)
     : ImportScriptProgressEvent(RunId, ImportScriptProgressEventType.Failed, OccurredAt);
+
+public record ItemFailedEvent(
+    ImportScriptRunId RunId,
+    DateTimeOffset OccurredAt,
+    int StepIndex,
+    string? ExternalId,
+    string? ErrorMessage)
+    : ImportScriptProgressEvent(RunId, ImportScriptProgressEventType.ItemFailed, OccurredAt);
